@@ -455,7 +455,7 @@ custom = r'''	Label {
 
 		anchors.leftMargin: 20
 
-		visible: true
+		visible: waterRemaining.valid
 		opacity: !breadcrumbs.visible ? 1 : 0
 
 		Behavior on opacity {
