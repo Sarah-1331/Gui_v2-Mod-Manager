@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.13
+# Version 1.14
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.13"
+MOD_VERSION="1.14"
 
 # ============================================================
 # Terminal colours
@@ -419,6 +419,207 @@ solar_installed()
 
 
 
+
+# Shared structural compatibility check and transformation for AC widgets.
+# Pre-flight and installation use this same detector to prevent check/install drift.
+ac_widget_transform()
+{
+    local file="$1" mode="$2" kind="$3"
+    python3 - "$file" "$mode" "$kind" <<'PY'
+import os, re, sys
+path, mode, kind = sys.argv[1:4]
+try:
+    with open(path, encoding="utf-8") as f:
+        data = f.read()
+except Exception as exc:
+    print(f"Unable to read {path}: {exc}")
+    sys.exit(1)
+
+def brace_end(source, opening):
+    depth = 0
+    quote = None
+    escaped = line_comment = block_comment = False
+    i = opening
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if line_comment:
+            if ch == "\n": line_comment = False
+        elif block_comment:
+            if ch == "*" and nxt == "/":
+                block_comment = False
+                i += 1
+        elif quote:
+            if escaped: escaped = False
+            elif ch == "\\": escaped = True
+            elif ch == quote: quote = None
+        elif ch == "/" and nxt == "/":
+            line_comment = True
+            i += 1
+        elif ch == "/" and nxt == "*":
+            block_comment = True
+            i += 1
+        elif ch in ("'", '"') or ord(ch) == 96:
+            quote = ch
+        elif ch == "{": depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0: return i
+        i += 1
+    return -1
+
+def locate(pattern, identity, requirements, label):
+    found = []
+    for match in re.finditer(pattern, data, re.MULTILINE):
+        opening = data.find("{", match.start(), match.end())
+        closing = brace_end(data, opening)
+        if closing < 0: continue
+        body = data[opening + 1:closing]
+        if identity(body): found.append((match.start(), opening, closing, body))
+    if len(found) != 1:
+        raise ValueError(f"Expected exactly one {label}; found {len(found)}")
+    start, opening, closing, body = found[0]
+    for pattern, description in requirements:
+        if not re.search(pattern, body, re.MULTILINE | re.DOTALL):
+            raise ValueError(f"{label} missing {description}")
+    return start, opening, closing, body
+
+try:
+    if kind == "input":
+        _, _, closing, _ = locate(
+            r"\bLoader\s*\{",
+            lambda b: re.search(r"\bid\s*:\s*sideGaugeLoader\b", b)
+                      and re.search(r"\bsourceComponent\s*:\s*ThreePhaseBarGauge\s*\{", b),
+            [(r"\bactive\s*:\s*root\._showSideGauge\b", "side gauge activation"),
+             (r"\bphaseModel\s*:\s*root\.input\.phases\b", "phase model"),
+             (r"\binputMode\s*:\s*true\b", "input mode")],
+            "AC Input side-gauge Loader")
+        if "id: liveValuesArea" in data:
+            raise ValueError("live-values block already exists")
+        if mode == "check":
+            print("AC Input side-gauge structure recognised")
+            sys.exit(0)
+        if mode != "apply": raise ValueError("Unknown operation")
+        live_values = r'''		Item {
+			id: liveValuesArea
+
+			width: contentLayout.width
+			height: contentLayout.height
+			anchors.left: parent.left
+			anchors.top: parent.top
+
+			Label {
+				id: acLiveLabel
+				anchors {
+					left: parent.left
+					right: parent.right
+					bottom: parent.bottom
+					bottomMargin: Theme.geometry_baseline_spacing
+				}
+				text: (acVoltage.valid ? acVoltage.value.toFixed(0) + " V" : "--- V") + "  " +
+				      (acCurrent.valid ? acCurrent.value.toFixed(1) + " A" : "--.- A") + "  " +
+				      (acFrequency.valid ? acFrequency.value.toFixed(1) + " Hz" : "--.- Hz")
+				font.pixelSize: 22
+				fontSizeMode: Text.Fit
+				minimumPixelSize: 10
+				horizontalAlignment: Text.AlignHCenter
+				elide: Text.ElideNone
+				color: Theme.color_font_primary
+				visible: acVoltage.valid && acVoltage.value >= 10
+				z: 100
+			}
+		}
+
+		VeQuickItem {
+			id: acVoltage
+			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/V"
+		}
+		VeQuickItem {
+			id: acCurrent
+			uid: "dbus/com.victronenergy.system/Ac/Grid/L1/Current"
+		}
+		VeQuickItem {
+			id: acFrequency
+			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/F"
+		}'''
+        updated = data[:closing + 1] + "\n\n" + live_values + data[closing + 1:]
+
+    elif kind == "loads":
+        start, opening, closing, body = locate(
+            r"\bcontentItem\s*:\s*AcWidgetContent\s*\{",
+            lambda b: True,
+            [(r"\bwidget\s*:\s*root\b", "widget binding"),
+             (r'iconSource\s*:\s*"qrc:/images/acloads\.svg"', "AC Loads icon"),
+             (r"\bgaugeValueType\s*:\s*VenusOS\.Gauges_ValueType_RisingPercentage", "gauge type"),
+             (r"\bgaugeMaximumValue\s*:\s*[^;\n]+", "gauge maximum")],
+            "AC Loads AcWidgetContent")
+        if "id: contentRoot" in data:
+            raise ValueError("live-values wrapper already exists")
+        if mode == "check":
+            print("AC Loads AcWidgetContent structure recognised")
+            sys.exit(0)
+        if mode != "apply": raise ValueError("Unknown operation")
+        line_start = data.rfind("\n", 0, start) + 1
+        indent = data[line_start:start]
+        if indent.strip(): raise ValueError("Unexpected contentItem indentation")
+        shifted = "".join(("\t" + line) if line.strip() else line
+                          for line in body.splitlines(keepends=True))
+        extras = r'''
+		VeQuickItem {
+			id: acVoltage
+			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/V"
+		}
+		VeQuickItem {
+			id: acCurrent
+			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/I"
+		}
+		VeQuickItem {
+			id: acFrequency
+			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/F"
+		}
+		Label {
+			id: acLiveLabel
+			anchors {
+				left: parent.left
+				right: parent.right
+				bottom: parent.bottom
+				bottomMargin: Theme.geometry_baseline_spacing
+			}
+			text: (acVoltage.valid ? acVoltage.value.toFixed(0) + " V" : "--- V") + "  " +
+			      (acCurrent.valid ? acCurrent.value.toFixed(1) + " A" : "--.- A") + "  " +
+			      (acFrequency.valid ? acFrequency.value.toFixed(1) + " Hz" : "--.- Hz")
+			font.pixelSize: 22
+			fontSizeMode: Text.Fit
+			minimumPixelSize: 10
+			horizontalAlignment: Text.AlignHCenter
+			elide: Text.ElideNone
+			color: Theme.color_font_primary
+			visible: acVoltage.valid && acVoltage.value >= 10
+			z: 100
+		}'''
+        replacement = (indent + "contentItem: Item {\n"
+            + indent + "\tid: contentRoot\n"
+            + indent + "\tanchors.fill: parent\n\n"
+            + indent + "\tAcWidgetContent {\n"
+            + indent + "\t\tanchors.fill: parent" + shifted
+            + indent + "\t}\n" + extras + "\n" + indent + "}")
+        updated = data[:line_start] + replacement + data[closing + 1:]
+    else:
+        raise ValueError("Unknown widget type")
+
+    original_mode = os.stat(path).st_mode
+    temp_path = path + ".gui-mod-manager.tmp"
+    with open(temp_path, "w", encoding="utf-8") as f:
+        f.write(updated)
+    os.chmod(temp_path, original_mode)
+    os.replace(temp_path, path)
+    print(f"AC {kind} enhancement applied")
+except Exception as exc:
+    print(f"AC {kind.title()} compatibility error: {exc}")
+    sys.exit(1)
+PY
+}
+
 # Read-only pre-flight checks. All mods are checked before Install All makes changes.
 preflight_all()
 {
@@ -440,58 +641,23 @@ preflight_all()
     else echo "Live Sensor Status Bar: SKIPPED - status bar target, permissions or insertion point check failed"
     fi
 
-    # Test the complete exact insertion block, not just a couple of words.
-    # This is the same marker used by install_ac().
     if [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ] && ! ac_input_installed; then
-        python3 - "$ACINPUT" <<'PY'
-import sys
-data = open(sys.argv[1], encoding="utf-8").read()
-marker = '''\t\tLoader {
-\t\t\tid: sideGaugeLoader
-
-\t\t\tanchors {
-\t\t\t\ttop: parent.top
-\t\t\t\tbottom: parent.bottom
-\t\t\t\tright: parent.right
-\t\t\t}
-\t\t\tactive: root._showSideGauge
-\t\t\tsourceComponent: ThreePhaseBarGauge {
-\t\t\t\tvalueType: VenusOS.Gauges_ValueType_NeutralPercentage
-\t\t\t\tphaseModel: root.input.phases
-\t\t\t\tminimumValue: root.inputInfo?.minimumCurrent ?? NaN
-\t\t\t\tmaximumValue: root.inputInfo?.maximumCurrent ?? NaN
-\t\t\t\tinputMode: true
-\t\t\t\tanimationEnabled: root.animationEnabled
-\t\t\t\tinOverviewWidget: true
-\t\t\t}
-\t\t}
-'''
-count = data.count(marker)
-sys.exit(0 if count == 1 else 1)
-PY
-        if [ "$?" -eq 0 ]; then PREFLIGHT_AC_INPUT=1; echo "AC Input Widget: READY - exact original Loader found once"
-        else echo "AC Input Widget: SKIPPED - exact Venus OS 3.8 Loader not found exactly once in $ACINPUT"
+        if ac_widget_transform "$ACINPUT" check input; then
+            PREFLIGHT_AC_INPUT=1
+            echo "AC Input Widget: READY - side-gauge structure recognised"
+        else
+            echo "AC Input Widget: SKIPPED - supported side-gauge structure not found exactly once in $ACINPUT"
         fi
     elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"
     else echo "AC Input Widget: SKIPPED - target missing, unreadable or not writable"
     fi
 
     if [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ] && ! ac_loads_installed; then
-        python3 - "$ACLOADS" <<'PY'
-import sys
-data = open(sys.argv[1], encoding="utf-8").read()
-marker = '''\tcontentItem: AcWidgetContent {
-\t\twidget: root
-\t\ticonSource: "qrc:/images/acloads.svg"
-\t\tgaugeValueType: VenusOS.Gauges_ValueType_RisingPercentage
-\t\tgaugeMaximumValue: Global.system.load.maximumAcCurrent
-\t}
-'''
-count = data.count(marker)
-sys.exit(0 if count == 1 else 1)
-PY
-        if [ "$?" -eq 0 ]; then PREFLIGHT_AC_LOADS=1; echo "AC Loads Widget: READY - exact original contentItem found once"
-        else echo "AC Loads Widget: SKIPPED - exact Venus OS 3.8 contentItem not found exactly once in $ACLOADS"
+        if ac_widget_transform "$ACLOADS" check loads; then
+            PREFLIGHT_AC_LOADS=1
+            echo "AC Loads Widget: READY - AcWidgetContent structure recognised"
+        else
+            echo "AC Loads Widget: SKIPPED - supported AcWidgetContent structure not found exactly once in $ACLOADS"
         fi
     elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"
     else echo "AC Loads Widget: SKIPPED - target missing, unreadable or not writable"
@@ -529,7 +695,7 @@ report_preflight_skips()
         skipped=$((skipped + 1))
         echo "SKIPPED: AC Input Widget"
         if [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ]; then
-            echo "Reason: exact Venus OS 3.8 Loader block was not found exactly once."
+            echo "Reason: supported side-gauge Loader structure was not found exactly once."
         else
             echo "Reason: target is missing, unreadable or not writable."
         fi
@@ -541,7 +707,7 @@ report_preflight_skips()
         skipped=$((skipped + 1))
         echo "SKIPPED: AC Loads Widget"
         if [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ]; then
-            echo "Reason: exact Venus OS 3.8 contentItem block was not found exactly once."
+            echo "Reason: supported AcWidgetContent structure was not found exactly once."
         else
             echo "Reason: target is missing, unreadable or not writable."
         fi
@@ -902,100 +1068,7 @@ else
     if [ "$PREFLIGHT_AC_INPUT" = "1" ]; then
     backup_file "$ACINPUT" "ac"
 
-    python3 - "$ACINPUT" <<'PY'
-import sys
-
-file = sys.argv[1]
-
-with open(file, "r") as f:
-    data = f.read()
-
-# Original Venus OS 3.8 AC Input Loader
-marker = '''		Loader {
-			id: sideGaugeLoader
-
-			anchors {
-				top: parent.top
-				bottom: parent.bottom
-				right: parent.right
-			}
-			active: root._showSideGauge
-			sourceComponent: ThreePhaseBarGauge {
-				valueType: VenusOS.Gauges_ValueType_NeutralPercentage
-				phaseModel: root.input.phases
-				minimumValue: root.inputInfo?.minimumCurrent ?? NaN
-				maximumValue: root.inputInfo?.maximumCurrent ?? NaN
-				inputMode: true
-				animationEnabled: root.animationEnabled
-				inOverviewWidget: true
-			}
-		}
-'''
-
-# Our working AC Input live values block
-insert = '''		Item {
-			id: liveValuesArea
-
-			width: contentLayout.width
-			height: contentLayout.height
-			anchors.left: parent.left
-			anchors.top: parent.top
-
-			Label {
-				id: acLiveLabel
-
-				anchors {
-					left: parent.left
-					right: parent.right
-					bottom: parent.bottom
-					bottomMargin: Theme.geometry_baseline_spacing
-				}
-
-				text: (acVoltage.valid ? acVoltage.value.toFixed(0) + " V" : "--- V") + "  " +
-				      (acCurrent.valid ? acCurrent.value.toFixed(1) + " A" : "--.- A") + "  " +
-				      (acFrequency.valid ? acFrequency.value.toFixed(1) + " Hz" : "--.- Hz")
-
-				font.pixelSize: 22
-				fontSizeMode: Text.Fit
-				minimumPixelSize: 10
-				horizontalAlignment: Text.AlignHCenter
-				elide: Text.ElideNone
-				color: Theme.color_font_primary
-
-				visible: acVoltage.valid &&
-				         acVoltage.value >= 10
-
-				z: 100
-			}
-		}
-
-		VeQuickItem {
-			id: acVoltage
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/V"
-		}
-
-		VeQuickItem {
-			id: acCurrent
-			uid: "dbus/com.victronenergy.system/Ac/Grid/L1/Current"
-		}
-
-		VeQuickItem {
-			id: acFrequency
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/F"
-		}
-'''
-if marker not in data:
-    print("❌ Could not find original Venus OS 3.8 AC Input Loader")
-    print("❌ File was NOT modified")
-    sys.exit(1)
-
-data = data.replace(marker, marker + "\n" + insert, 1)
-
-with open(file, "w") as f:
-    f.write(data)
-
-print("✅ AC Input Widget modified")
-PY
+    ac_widget_transform "$ACINPUT" apply input
 
     if [ "$?" -eq 0 ]; then
         echo "AC Input installed"
@@ -1023,93 +1096,7 @@ else
     if [ "$PREFLIGHT_AC_LOADS" = "1" ]; then
     backup_file "$ACLOADS" "ac"
 
-    python3 - "$ACLOADS" <<'PY'
-import sys
-
-file = sys.argv[1]
-
-with open(file, "r") as f:
-    data = f.read()
-
-# Original Venus OS 3.8 contentItem block
-old = '''	contentItem: AcWidgetContent {
-		widget: root
-		iconSource: "qrc:/images/acloads.svg"
-		gaugeValueType: VenusOS.Gauges_ValueType_RisingPercentage
-		gaugeMaximumValue: Global.system.load.maximumAcCurrent
-	}
-'''
-
-# Replace only the contentItem with our modified version
-new = '''	contentItem: Item {
-		id: contentRoot
-		anchors.fill: parent
-
-		AcWidgetContent {
-			id: acContent
-			anchors.fill: parent
-
-			widget: root
-			iconSource: "qrc:/images/acloads.svg"
-			gaugeValueType: VenusOS.Gauges_ValueType_RisingPercentage
-			gaugeMaximumValue: Global.system.load.maximumAcCurrent
-		}
-
-		VeQuickItem {
-			id: acVoltage
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/V"
-		}
-
-		VeQuickItem {
-			id: acCurrent
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/I"
-		}
-
-		VeQuickItem {
-			id: acFrequency
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/F"
-		}
-
-		Label {
-			id: acLiveLabel
-
-			anchors {
-				left: parent.left
-				right: parent.right
-				bottom: parent.bottom
-				bottomMargin: Theme.geometry_baseline_spacing
-			}
-
-			text: (acVoltage.valid ? acVoltage.value.toFixed(0) + " V" : "--- V") + "  " +
-			      (acCurrent.valid ? acCurrent.value.toFixed(1) + " A" : "--.- A") + "  " +
-			      (acFrequency.valid ? acFrequency.value.toFixed(1) + " Hz" : "--.- Hz")
-
-			font.pixelSize: 22
-			fontSizeMode: Text.Fit
-			minimumPixelSize: 10
-			horizontalAlignment: Text.AlignHCenter
-			elide: Text.ElideNone
-			color: Theme.color_font_primary
-
-			visible: acVoltage.valid &&
-			         acVoltage.value >= 10
-
-			z: 100
-		}
-	}
-'''
-if old not in data:
-    print("❌ Could not find original Venus OS 3.8 AC Loads contentItem")
-    print("❌ File was NOT modified")
-    sys.exit(1)
-
-data = data.replace(old, new, 1)
-
-with open(file, "w") as f:
-    f.write(data)
-
-print("✅ AC Loads Widget modified")
-PY
+    ac_widget_transform "$ACLOADS" apply loads
 
     if [ "$?" -eq 0 ]; then
         NEED_RESTART=1
