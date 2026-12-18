@@ -42,7 +42,7 @@ echo()
     local colour="$BLUE"
 
     case "$message" in
-        *"ERROR:"*|*"❌"*|*"SKIPPED"*|*"FAILED"*|*"Invalid "*|*"not found:"*) colour="$RED" ;;
+        *"ERROR:"*|*"❌"*|*"SKIPPED"*|*"FAILED"*|*"ATTENTION"*|*"Invalid "*|*"not found:"*) colour="$RED" ;;
         *"WARNING:"*|*"WARNING "*|*"⚠"*|*"cancelled"*) colour="$YELLOW" ;;
         *"✅"*|*"installed"*|*"successfully"*|*"preserved."*|*"removed."*|*"syntax OK"*) colour="$GREEN" ;;
         *"===="*|*"----"*|*"Venus OS GUI v2 Mod Manager"*|*"Installed Mods:"*|*"Installing "*|*"Removing "*|*"What would you like"*|*"Choose ["*|*"Select:"*|*"GUI MOD REMOVAL COMPLETE"*) colour="$CYAN" ;;
@@ -509,11 +509,6 @@ PY
 report_preflight_skips()
 {
     local skipped=0
-    echo
-    echo "============================================================"
-    echo " ATTENTION - MODS REQUIRE INSPECTION"
-    echo "============================================================"
-
     if [ "$PREFLIGHT_BATTERY" != "1" ] && ! battery_installed; then
         skipped=$((skipped + 1))
         echo "SKIPPED: Battery Time Estimator"
@@ -562,10 +557,14 @@ report_preflight_skips()
         echo
     fi
 
+    echo
+    echo "============================================================"
     if [ "$skipped" -gt 0 ]; then
+        echo "ATTENTION - MODS REQUIRE INSPECTION"
         echo "WARNING: $skipped mod(s) were skipped and require inspection."
         echo "No backup was created and no changes were made to those skipped mod files."
     else
+        echo "INSTALLATION REPORT"
         echo "No mods were skipped by pre-flight."
     fi
     echo "============================================================"
