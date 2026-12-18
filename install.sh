@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.4
+# Version 1.6
 #
 
 set -e
 
-MOD_VERSION="1.5"
+MOD_VERSION="1.6"
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
 SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
@@ -988,8 +988,29 @@ remove_overlay_registrations()
     echo
     echo "Removing GUI Mod Manager overlay registrations..."
 
+    GUI_SERVICE=""
+
+    if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then
+        GUI_SERVICE="/service/gui-v2"
+    elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then
+        GUI_SERVICE="/service/start-gui"
+    fi
+
+    GUI_STOPPED=0
+
     if grep -qF "gui-v2-mod-manager" "$OVERLAY_CONF"; then
+
+        if [ -n "$GUI_SERVICE" ]; then
+            echo "Stopping Venus GUI before removing overlay..."
+            svc -d "$GUI_SERVICE"
+            GUI_STOPPED=1
+            sleep 3
+        else
+            echo "WARNING: GUI service not found; cannot stop it before unmount."
+        fi
+
         bash "$OVERLAY_REMOVE" gui-v2-mod-manager
+
     else
         echo "GUI overlay registration is already absent."
     fi
@@ -1000,17 +1021,20 @@ remove_overlay_registrations()
         echo "Systemcalc overlay registration is already absent."
     fi
 
-    # The overlay-fs remove-app helper unmounts a directory only when no other
-    # registered application uses it. Do not delete overlay-fs data directories:
-    # they may contain changes belonging to other applications, or retained
-    # copy-up files needed by another app sharing the same overlay.
-    NEED_RESTART=1
+    # Preserve shared overlay-fs installation and data.
     NEED_SYSTEMCALC_RESTART=1
+
+    if [ "$GUI_STOPPED" = "1" ]; then
+        echo "Starting Venus GUI..."
+        svc -u "$GUI_SERVICE"
+        NEED_RESTART=0
+    else
+        NEED_RESTART=1
+    fi
 
     echo "This mod's overlay registrations have been removed."
     echo "Shared overlay-fs installation and data have been preserved."
 }
-
 
 # ============================================================
 # Status Display
