@@ -384,30 +384,36 @@ restore_file()
 
 battery_installed()
 {
-    compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null
+    compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null &&
+        grep -qF "ttg = self._dbusmonitor.get_value" "$SYSTEMCALC"
 }
 
 
 sensors_installed()
 {
-    compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null
+    compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null &&
+        grep -qF "id: liveSensorRow" "$STATUSBAR_LANDSCAPE"
 }
 
 
 ac_input_installed()
 {
-    compgen -G "$ACINPUT.bak-ac-*" > /dev/null
+    compgen -G "$ACINPUT.bak-ac-*" > /dev/null &&
+        grep -qF "id: liveValuesArea" "$ACINPUT"
 }
 
 
 ac_loads_installed()
 {
-    compgen -G "$ACLOADS.bak-ac-*" > /dev/null
+    compgen -G "$ACLOADS.bak-ac-*" > /dev/null &&
+        grep -qF "id: contentRoot" "$ACLOADS"
 }
 
 solar_installed()
 {
-    compgen -G "$SOLAR.bak-solar-*" > /dev/null
+    compgen -G "$SOLAR.bak-solar-*" > /dev/null &&
+        grep -qF "preferredSize: VenusOS.OverviewWidget_PreferredSize_Any" "$SOLAR" &&
+        ! grep -qF "_showPhases || _canShowGraph" "$SOLAR"
 }
 
 
@@ -418,11 +424,11 @@ preflight_all()
 {
     PREFLIGHT_BATTERY=0; PREFLIGHT_SENSORS=0; PREFLIGHT_AC_INPUT=0; PREFLIGHT_AC_LOADS=0; PREFLIGHT_SOLAR=0
     echo; echo "======================================"; echo " PRE-FLIGHT - no files changed"; echo "======================================"
-    if [ -f "$SYSTEMCALC" ] && [ -w "$SYSTEMCALC" ] && grep -Fq "newvalues['/Dc/Battery/TimeToGo'] = self._dbusmonitor.get_value" "$SYSTEMCALC" && ! battery_installed; then PREFLIGHT_BATTERY=1; echo "Battery Time Estimator: READY"; elif battery_installed; then echo "Battery Time Estimator: ALREADY INSTALLED"; else echo "Battery Time Estimator: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$STATUSBAR_LANDSCAPE" ] && [ -w "$STATUSBAR_LANDSCAPE" ] && grep -Fq "id: clockLabel" "$STATUSBAR_LANDSCAPE" && ! sensors_installed; then PREFLIGHT_SENSORS=1; echo "Live Sensor Status Bar: READY"; elif sensors_installed; then echo "Live Sensor Status Bar: ALREADY INSTALLED"; else echo "Live Sensor Status Bar: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$ACINPUT" ] && [ -w "$ACINPUT" ] && grep -Fq "id: sideGaugeLoader" "$ACINPUT" && grep -Fq "inOverviewWidget: true" "$ACINPUT" && ! ac_input_installed; then PREFLIGHT_AC_INPUT=1; echo "AC Input Widget: READY FOR FULL COMPATIBILITY CHECK"; elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"; else echo "AC Input Widget: SKIPPED - original loader marker missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$ACLOADS" ] && [ -w "$ACLOADS" ] && grep -Fq "contentItem: AcWidgetContent {" "$ACLOADS" && ! ac_loads_installed; then PREFLIGHT_AC_LOADS=1; echo "AC Loads Widget: READY"; elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"; else echo "AC Loads Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$SOLAR" ] && [ -w "$SOLAR" ] && grep -Fq "_showPhases || _canShowGraph" "$SOLAR" && ! solar_installed; then PREFLIGHT_SOLAR=1; echo "Smaller Solar Widget: READY"; elif solar_installed; then echo "Smaller Solar Widget: ALREADY INSTALLED"; else echo "Smaller Solar Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$SYSTEMCALC" ] && [ -w "$SYSTEMCALC" ] && grep -Fq "newvalues['/Dc/Battery/TimeToGo'] = self._dbusmonitor.get_value" "$SYSTEMCALC" && ! battery_installed && ! compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null; then PREFLIGHT_BATTERY=1; echo "Battery Time Estimator: READY"; elif battery_installed; then echo "Battery Time Estimator: ALREADY INSTALLED"; else echo "Battery Time Estimator: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$STATUSBAR_LANDSCAPE" ] && [ -w "$STATUSBAR_LANDSCAPE" ] && grep -Fq "id: clockLabel" "$STATUSBAR_LANDSCAPE" && ! sensors_installed && ! compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null; then PREFLIGHT_SENSORS=1; echo "Live Sensor Status Bar: READY"; elif sensors_installed; then echo "Live Sensor Status Bar: ALREADY INSTALLED"; else echo "Live Sensor Status Bar: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$ACINPUT" ] && [ -w "$ACINPUT" ] && grep -Fq "id: sideGaugeLoader" "$ACINPUT" && grep -Fq "inOverviewWidget: true" "$ACINPUT" && ! ac_input_installed && ! compgen -G "$ACINPUT.bak-ac-*" > /dev/null; then PREFLIGHT_AC_INPUT=1; echo "AC Input Widget: READY FOR FULL COMPATIBILITY CHECK"; elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"; else echo "AC Input Widget: SKIPPED - original loader marker missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$ACLOADS" ] && [ -w "$ACLOADS" ] && grep -Fq "contentItem: AcWidgetContent {" "$ACLOADS" && ! ac_loads_installed && ! compgen -G "$ACLOADS.bak-ac-*" > /dev/null; then PREFLIGHT_AC_LOADS=1; echo "AC Loads Widget: READY"; elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"; else echo "AC Loads Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$SOLAR" ] && [ -w "$SOLAR" ] && grep -Fq "_showPhases || _canShowGraph" "$SOLAR" && ! solar_installed && ! compgen -G "$SOLAR.bak-solar-*" > /dev/null; then PREFLIGHT_SOLAR=1; echo "Smaller Solar Widget: READY"; elif solar_installed; then echo "Smaller Solar Widget: ALREADY INSTALLED"; else echo "Smaller Solar Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
     echo
 }
 # ============================================================
