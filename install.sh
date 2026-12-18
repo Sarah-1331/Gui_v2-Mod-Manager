@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.1
+# Version 1.3
 #
 
 set -e
 
-MOD_VERSION="1.2"
+MOD_VERSION="1.3"
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
 SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
