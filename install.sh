@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.3
+# Version 1.4
 #
 
 set -e
 
-MOD_VERSION="1.3"
+MOD_VERSION="1.4"
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
 SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
@@ -74,6 +74,67 @@ remove_sensor_icons()
     rmdir "$ICON_DIR" 2>/dev/null || true
 }
 
+
+# ============================================================
+# Optional overlay-fs installation
+# ============================================================
+
+GUI_ROOT="$ORIG_GUI"
+
+if [ ! -d "$OVERLAY_APP" ]; then
+    echo
+    echo "Overlay-fs is not currently installed."
+    echo
+    echo "Overlay-fs protects Venus OS system files by keeping modifications"
+    echo "in a separate writable layer rather than changing the base filesystem."
+    echo
+    echo "1) Install and use overlay-fs (recommended)"
+    echo "2) Continue without overlay-fs"
+    echo
+    read -r -p "Choose [1/2] (default 1): " OVERLAY_CHOICE
+    OVERLAY_CHOICE="${OVERLAY_CHOICE:-1}"
+
+    case "$OVERLAY_CHOICE" in
+        1)
+            echo
+            echo "Checking required download tools..."
+            for TOOL in wget unzip rsync; do
+                if ! command -v "$TOOL" >/dev/null 2>&1; then
+                    echo "ERROR: Required command '$TOOL' is not available."
+                    exit 1
+                fi
+            done
+
+            OVERLAY_INSTALL="/tmp/install_overlay-fs.sh"
+            OVERLAY_INSTALL_URL="https://raw.githubusercontent.com/mr-manuel/venus-os_overlay-fs/master/install.sh"
+
+            echo "Downloading overlay-fs installer..."
+            wget -O "$OVERLAY_INSTALL" "$OVERLAY_INSTALL_URL"
+            if [ ! -s "$OVERLAY_INSTALL" ]; then
+                echo "ERROR: Could not download overlay-fs installer."
+                exit 1
+            fi
+
+            echo "Installing overlay-fs..."
+            bash "$OVERLAY_INSTALL"
+            rm -f "$OVERLAY_INSTALL"
+
+            if [ ! -d "$OVERLAY_APP" ]; then
+                echo "ERROR: overlay-fs installation did not create $OVERLAY_APP"
+                exit 1
+            fi
+            ;;
+        2)
+            echo
+            echo "Continuing without installing overlay-fs."
+            echo "Changes will be written directly to the Venus OS filesystem."
+            ;;
+        *)
+            echo "Invalid selection. Please run the installer again and choose 1 or 2."
+            exit 1
+            ;;
+    esac
+fi
 
 # ============================================================
 # Detect and prepare overlay-fs
