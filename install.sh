@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.12
+# Version 1.13
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.12"
+MOD_VERSION="1.13"
 
 # ============================================================
 # Terminal colours
@@ -42,7 +42,7 @@ echo()
     local colour="$BLUE"
 
     case "$message" in
-        *"ERROR:"*|*"❌"*|*"Invalid "*|*"not found:"*) colour="$RED" ;;
+        *"ERROR:"*|*"❌"*|*"SKIPPED"*|*"FAILED"*|*"Invalid "*|*"not found:"*) colour="$RED" ;;
         *"WARNING:"*|*"WARNING "*|*"⚠"*|*"cancelled"*) colour="$YELLOW" ;;
         *"✅"*|*"installed"*|*"successfully"*|*"preserved."*|*"removed."*|*"syntax OK"*) colour="$GREEN" ;;
         *"===="*|*"----"*|*"Venus OS GUI v2 Mod Manager"*|*"Installed Mods:"*|*"Installing "*|*"Removing "*|*"What would you like"*|*"Choose ["*|*"Select:"*|*"GUI MOD REMOVAL COMPLETE"*) colour="$CYAN" ;;
@@ -503,6 +503,72 @@ PY
     else echo "Smaller Solar Widget: SKIPPED - solar target, permissions or insertion point check failed"
     fi
     echo
+}
+
+# Print a prominent, actionable report for every mod rejected by pre-flight.
+report_preflight_skips()
+{
+    local skipped=0
+    echo
+    echo "============================================================"
+    echo " ATTENTION - MODS REQUIRE INSPECTION"
+    echo "============================================================"
+
+    if [ "$PREFLIGHT_BATTERY" != "1" ] && ! battery_installed; then
+        skipped=$((skipped + 1))
+        echo "SKIPPED: Battery Time Estimator"
+        echo "Reason: systemcalc target, permissions or insertion point check failed."
+        echo "File: $SYSTEMCALC"
+        echo
+    fi
+
+    if [ "$PREFLIGHT_SENSORS" != "1" ] && ! sensors_installed; then
+        skipped=$((skipped + 1))
+        echo "SKIPPED: Live Sensor Status Bar"
+        echo "Reason: status bar target, permissions or insertion point check failed."
+        echo "File: $STATUSBAR_LANDSCAPE"
+        echo
+    fi
+
+    if [ "$PREFLIGHT_AC_INPUT" != "1" ] && ! ac_input_installed; then
+        skipped=$((skipped + 1))
+        echo "SKIPPED: AC Input Widget"
+        if [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ]; then
+            echo "Reason: exact Venus OS 3.8 Loader block was not found exactly once."
+        else
+            echo "Reason: target is missing, unreadable or not writable."
+        fi
+        echo "File: $ACINPUT"
+        echo
+    fi
+
+    if [ "$PREFLIGHT_AC_LOADS" != "1" ] && ! ac_loads_installed; then
+        skipped=$((skipped + 1))
+        echo "SKIPPED: AC Loads Widget"
+        if [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ]; then
+            echo "Reason: exact Venus OS 3.8 contentItem block was not found exactly once."
+        else
+            echo "Reason: target is missing, unreadable or not writable."
+        fi
+        echo "File: $ACLOADS"
+        echo
+    fi
+
+    if [ "$PREFLIGHT_SOLAR" != "1" ] && ! solar_installed; then
+        skipped=$((skipped + 1))
+        echo "SKIPPED: Smaller Solar Widget"
+        echo "Reason: solar target, permissions or insertion point check failed."
+        echo "File: $SOLAR"
+        echo
+    fi
+
+    if [ "$skipped" -gt 0 ]; then
+        echo "WARNING: $skipped mod(s) were skipped and require inspection."
+        echo "No backup was created and no changes were made to those skipped mod files."
+    else
+        echo "No mods were skipped by pre-flight."
+    fi
+    echo "============================================================"
 }
 
 # ============================================================
@@ -1424,7 +1490,8 @@ case "$OPTION" in
     if [ "$PREFLIGHT_AC_INPUT" = "1" ] || [ "$PREFLIGHT_AC_LOADS" = "1" ]; then install_ac; fi
     if [ "$PREFLIGHT_SOLAR" = "1" ]; then install_solar; fi
     echo
-    echo "Installation pass complete. Incompatible or previously installed mods were skipped."
+    echo "Installation pass complete."
+    report_preflight_skips
 
 ;;
 
