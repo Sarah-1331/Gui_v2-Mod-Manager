@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.6
+# Version 1.7
 #
 
 set -e
 
-MOD_VERSION="1.6"
+MOD_VERSION="1.7"
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
 SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
@@ -83,6 +83,8 @@ remove_sensor_icons()
 
 GUI_ROOT="$ORIG_GUI"
 
+USE_OVERLAY=0
+
 if [ ! -d "$OVERLAY_APP" ]; then
     echo
     echo "Overlay-fs is not currently installed."
@@ -125,10 +127,11 @@ if [ ! -d "$OVERLAY_APP" ]; then
                 echo "ERROR: overlay-fs installation did not create $OVERLAY_APP"
                 exit 1
             fi
+            USE_OVERLAY=1
             ;;
         2)
             echo
-            echo "Continuing without installing overlay-fs."
+            echo "Continuing without overlay-fs."
             echo "Changes will be written directly to the Venus OS filesystem."
             ;;
         *)
@@ -136,6 +139,45 @@ if [ ! -d "$OVERLAY_APP" ]; then
             exit 1
             ;;
     esac
+else
+    GUI_REGISTERED=0
+    SYSTEMCALC_REGISTERED=0
+
+    if [ -f "$OVERLAY_CONF" ]; then
+        grep -qF "gui-v2-mod-manager" "$OVERLAY_CONF" && GUI_REGISTERED=1
+        grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF" && SYSTEMCALC_REGISTERED=1
+    fi
+
+    if [ "$GUI_REGISTERED" = "1" ] && [ "$SYSTEMCALC_REGISTERED" = "1" ]; then
+        echo "This Mod Manager is already registered with overlay-fs."
+        USE_OVERLAY=1
+    else
+        echo
+        echo "An overlay-fs installation already exists."
+        echo "This Mod Manager is not fully registered with it."
+        echo
+        echo "1) Use the existing overlay-fs installation (recommended)"
+        echo "2) Continue without overlay-fs"
+        echo
+        read -r -p "Choose [1/2] (default 1): " OVERLAY_CHOICE
+        OVERLAY_CHOICE="${OVERLAY_CHOICE:-1}"
+
+        case "$OVERLAY_CHOICE" in
+            1)
+                USE_OVERLAY=1
+                ;;
+            2)
+                echo
+                echo "Continuing without overlay-fs."
+                echo "Existing shared overlay-fs installation will be left untouched."
+                echo "Changes will be written directly to the Venus OS filesystem."
+                ;;
+            *)
+                echo "Invalid selection. Please run the installer again and choose 1 or 2."
+                exit 1
+                ;;
+        esac
+    fi
 fi
 
 # ============================================================
@@ -146,8 +188,8 @@ fi
 # Never use .../upper as GUI_ROOT: upper contains only changed files.
 GUI_ROOT="$ORIG_GUI"
 
-if [ -d "$OVERLAY_APP" ]; then
-    echo "Overlay-fs installation found."
+if [ "$USE_OVERLAY" = "1" ] && [ -d "$OVERLAY_APP" ]; then
+    echo "Overlay-fs installation found; enabling it for this Mod Manager."
 
     for REQUIRED in "$OVERLAY_ADD" "$OVERLAY_ENABLE" "$OVERLAY_CHECK"; do
         if [ ! -f "$REQUIRED" ]; then
@@ -162,13 +204,9 @@ if [ -d "$OVERLAY_APP" ]; then
     bash "$OVERLAY_ADD" gui-v2-mod-manager "$ORIG_GUI"
     bash "$OVERLAY_ADD" gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"
 
-    # add-app-and-directory.sh can return successfully when an app is already
-    # registered, even if overlays were subsequently disabled. Re-run enable
-    # so the configured mounts are actually active now.
+    # Re-enable overlays in case registrations existed but had been disabled.
     bash "$OVERLAY_ENABLE"
 
-    # The overlay helper may reuse an already-configured parent directory.
-    # Walk upward so a parent overlay also counts as covering this target.
     overlay_path_is_active()
     {
         local dir="$1"
@@ -195,10 +233,9 @@ if [ -d "$OVERLAY_APP" ]; then
 
     echo "Overlay-fs is active for GUI v2 and systemcalc."
 else
-    echo "Overlay-fs is not installed; using the standard Venus OS directories."
+    echo "Overlay-fs not selected; using the standard Venus OS directories."
     echo "Changes will be made directly to the root filesystem."
 fi
-
 
 COMPONENTS="$GUI_ROOT/Victron/VenusOS/components"
 WIDGETS="$COMPONENTS/widgets"
