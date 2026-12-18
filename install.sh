@@ -96,7 +96,7 @@ if [ ! -d "$OVERLAY_APP" ]; then
     echo "1) Install and use overlay-fs (recommended)"
     echo "2) Continue without overlay-fs"
     echo
-    read -r -p "Choose [1/2] (default 1): " OVERLAY_CHOICE
+    read -r -p "$(printf '%b' "${CYAN}Choose [1/2] (default 1): ${RESET}")" OVERLAY_CHOICE
     OVERLAY_CHOICE="${OVERLAY_CHOICE:-1}"
 
     case "$OVERLAY_CHOICE" in
@@ -1059,15 +1059,21 @@ remove_overlay_registrations()
     fi
 
     echo
-    echo "The Mod Manager's overlay registrations have been removed."
+    echo "GUI MOD REMOVAL COMPLETE"
+    echo "The Mod Manager's GUI modifications and its overlay registrations have been removed."
+    echo
+    echo "The shared overlay-fs system is separate and may still be required by other applications."
     echo
     echo "What would you like to do with the shared overlay-fs installation?"
     echo
-    echo "1) Keep overlay-fs installed (recommended)"
-    echo "2) Remove overlay-fs completely"
-    echo "3) Leave overlay-fs untouched"
+    echo "1) KEEP overlay-fs installed (recommended)"
+    echo "   Preserve the installation and all overlay data. Other applications can continue using it."
     echo
-    read -r -p "Choose [1/2/3] (default 1): " OVERLAY_REMOVE_CHOICE
+    echo "2) COMPLETELY UNINSTALL overlay-fs"
+    echo "   Disable overlay-fs and offer to delete its installation and ALL overlay data."
+    echo "   This can affect other applications that use overlay-fs."
+    echo
+    read -r -p "$(printf '%b' "${CYAN}Choose [1/2] (default 1): ${RESET}")" OVERLAY_REMOVE_CHOICE
     OVERLAY_REMOVE_CHOICE="${OVERLAY_REMOVE_CHOICE:-1}"
 
     case "$OVERLAY_REMOVE_CHOICE" in
@@ -1100,7 +1106,7 @@ remove_overlay_registrations()
 
             echo
             echo "This is a system-wide removal, not just removal of the GUI Mod Manager."
-            read -r -p "Are you absolutely sure you want to remove overlay-fs and all its data? [y/N]: " CONFIRM_FULL_REMOVE
+            read -r -p "$(printf '%b' "${RED}${BOLD}FINAL WARNING: delete overlay-fs and ALL overlay data? [y/N]: ${RESET}")" CONFIRM_FULL_REMOVE
 
             case "$CONFIRM_FULL_REMOVE" in
                 y|Y|yes|YES|Yes)
@@ -1206,7 +1212,7 @@ echo "7) Exit"
 echo
 
 
-read -p "Select: " OPTION
+read -p "$(printf '%b' "${CYAN}${BOLD}Select an option: ${RESET}")" OPTION
 
 
 
