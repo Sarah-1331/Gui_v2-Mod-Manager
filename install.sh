@@ -39,7 +39,7 @@ fi
 echo()
 {
     local message="$*"
-    local colour="$RESET"
+    local colour="$BLUE"
 
     case "$message" in
         *"ERROR:"*|*"❌"*|*"Invalid "*|*"not found:"*) colour="$RED" ;;
@@ -1186,9 +1186,6 @@ remove_overlay_registrations()
                     echo "Full overlay-fs removal cancelled; shared installation and data have been preserved."
                     ;;
             esac
-            ;;
-        3)
-            echo "Shared overlay-fs installation and data have been left untouched."
             ;;
         *)
             echo "Invalid selection. Keeping the shared overlay-fs installation and data."
