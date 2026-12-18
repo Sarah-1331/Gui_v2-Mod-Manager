@@ -1148,7 +1148,9 @@ remove_overlay_registrations()
         NEED_RESTART=1
     fi
 
-    NEED_SYSTEMCALC_RESTART=1
+    if [ "$SYSTEMCALC_STOPPED" = "0" ]; then
+        NEED_SYSTEMCALC_RESTART=1
+    fi
 }
 
 
