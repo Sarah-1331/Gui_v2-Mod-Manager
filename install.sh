@@ -1108,7 +1108,6 @@ remove_overlay_registrations()
                         echo "ERROR: Official overlay-fs uninstall script not found:"
                         echo "$OVERLAY_UNENABLE"
                         echo "Shared overlay-fs installation has been left in place."
-                        ;;
                     else
                         echo
                         echo "Stopping systemcalc before completely removing overlay-fs..."
