@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.8
+# Version 1.9
 #
 
 set -e
 
-MOD_VERSION="1.8"
+MOD_VERSION="1.9"
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
 SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
@@ -19,7 +19,7 @@ OVERLAY_ADD="$OVERLAY_APP/add-app-and-directory.sh"
 OVERLAY_ENABLE="$OVERLAY_APP/enable.sh"
 OVERLAY_CHECK="$OVERLAY_APP/check-folder.sh"
 OVERLAY_REMOVE="$OVERLAY_APP/remove-app.sh"
-OVERLAY_UNENABLE="/data/etc/overlay-fs/unenable.sh"
+OVERLAY_UNINSTALL="$OVERLAY_APP/uninstall.sh"
 OVERLAY_CONF="$OVERLAY_APP/overlay-fs.conf"
 
 NEED_RESTART=0
@@ -1104,9 +1104,9 @@ remove_overlay_registrations()
 
             case "$CONFIRM_FULL_REMOVE" in
                 y|Y|yes|YES|Yes)
-                    if [ ! -f "$OVERLAY_UNENABLE" ]; then
+                    if [ ! -f "$OVERLAY_UNINSTALL" ]; then
                         echo "ERROR: Official overlay-fs uninstall script not found:"
-                        echo "$OVERLAY_UNENABLE"
+                        echo "$OVERLAY_UNINSTALL"
                         echo "Shared overlay-fs installation has been left in place."
                     else
                         echo
@@ -1117,7 +1117,14 @@ remove_overlay_registrations()
                         fi
 
                         echo "Running the official overlay-fs uninstall procedure..."
-                        bash "$OVERLAY_UNENABLE"
+                        bash "$OVERLAY_UNINSTALL"
+
+                        if [ -d "$OVERLAY_APP" ]; then
+                            echo "overlay-fs uninstall procedure finished, but the installation directory still exists."
+                            echo "It may have been retained at the confirmation prompt inside the official uninstaller."
+                        else
+                            echo "overlay-fs installation directory has been removed."
+                        fi
 
                         if [ "$SYSTEMCALC_STOPPED" = "1" ]; then
                             echo "Starting systemcalc..."
