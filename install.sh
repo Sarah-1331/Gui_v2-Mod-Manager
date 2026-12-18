@@ -1077,7 +1077,7 @@ remove_overlay_registrations()
         2)
             echo
             OTHER_APPS="$(awk '
-                /^\\// && NF >= 2 {
+                /^\// && NF >= 2 {
                     count = split($2, names, ",")
                     for (i = 1; i <= count; i++) {
                         if (names[i] != "" && names[i] != "gui-v2-mod-manager" && names[i] != "gui-v2-mod-manager-systemcalc")
