@@ -754,6 +754,7 @@ if ac_input_installed; then
 
 else
 
+    if [ "$PREFLIGHT_AC_INPUT" = "1" ]; then
     backup_file "$ACINPUT" "ac"
 
     python3 - "$ACINPUT" <<'PY'
@@ -854,10 +855,10 @@ PY
     echo "AC Input installed"
 
 	NEED_RESTART=1
-
-
+    else
+        echo "AC Input Widget skipped by pre-flight; no backup or changes made."
+    fi
 fi
-
 
 
 # ============================================================
@@ -870,6 +871,7 @@ if ac_loads_installed; then
 
 else
 
+    if [ "$PREFLIGHT_AC_LOADS" = "1" ]; then
     backup_file "$ACLOADS" "ac"
 
     python3 - "$ACLOADS" <<'PY'
@@ -963,7 +965,9 @@ PY
     NEED_RESTART=1
 
     echo "AC Loads installed"
-
+    else
+        echo "AC Loads Widget skipped by pre-flight; no backup or changes made."
+    fi
 fi
 }
 
@@ -1299,6 +1303,7 @@ case "$OPTION" in
 
 	else
 
+        preflight_all
 		install_ac
 
 	fi
