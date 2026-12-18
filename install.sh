@@ -11,7 +11,13 @@ set -e
 MOD_VERSION="1.2"
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
-OVERLAY="/data/apps/overlay-fs/data/gui-v2/upper"
+SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
+SYSTEMCALC="$SYSTEMCALC_DIR/dbus_systemcalc.py"
+
+OVERLAY_APP="/data/apps/overlay-fs"
+OVERLAY_ADD="$OVERLAY_APP/add-app-and-directory.sh"
+OVERLAY_ENABLE="$OVERLAY_APP/enable.sh"
+OVERLAY_CHECK="$OVERLAY_APP/check-folder.sh"
 
 NEED_RESTART=0
 NEED_SYSTEMCALC_RESTART=0
@@ -70,15 +76,50 @@ remove_sensor_icons()
 
 
 # ============================================================
-# Detect GUI location
+# Detect and prepare overlay-fs
 # ============================================================
 
-if [ -d "$OVERLAY" ]; then
-    GUI_ROOT="$OVERLAY"
-    echo "✅ Overlay-fs detected"
+# overlay-fs exposes the merged filesystem at the ORIGINAL directory path.
+# Never use .../upper as GUI_ROOT: upper contains only changed files.
+GUI_ROOT="$ORIG_GUI"
+
+if [ -d "$OVERLAY_APP" ]; then
+    echo "Overlay-fs installation found."
+
+    for REQUIRED in "$OVERLAY_ADD" "$OVERLAY_ENABLE" "$OVERLAY_CHECK"; do
+        if [ ! -f "$REQUIRED" ]; then
+            echo "ERROR: Overlay-fs is present but a required helper is missing:"
+            echo "$REQUIRED"
+            exit 1
+        fi
+    done
+
+    # Register both directories used by this manager. The systemcalc code
+    # lives outside gui-v2 and needs its own overlay mapping.
+    bash "$OVERLAY_ADD" gui-v2-mod-manager "$ORIG_GUI"
+    bash "$OVERLAY_ADD" gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"
+
+    # add-app-and-directory.sh can return successfully when an app is already
+    # registered, even if overlays were subsequently disabled. Re-run enable
+    # so the configured mounts are actually active now.
+    bash "$OVERLAY_ENABLE"
+
+    if ! bash "$OVERLAY_CHECK" "$ORIG_GUI"; then
+        echo "ERROR: GUI v2 is not mounted on overlay-fs."
+        echo "No files have been modified."
+        exit 1
+    fi
+
+    if ! bash "$OVERLAY_CHECK" "$SYSTEMCALC_DIR"; then
+        echo "ERROR: dbus-systemcalc-py is not mounted on overlay-fs."
+        echo "No files have been modified."
+        exit 1
+    fi
+
+    echo "Overlay-fs is active for GUI v2 and systemcalc."
 else
-    GUI_ROOT="$ORIG_GUI"
-    echo "⚠ No overlay detected"
+    echo "Overlay-fs is not installed; using the standard Venus OS directories."
+    echo "Changes will be made directly to the root filesystem."
 fi
 
 
@@ -87,8 +128,6 @@ WIDGETS="$COMPONENTS/widgets"
 
 
 STATUSBAR_LANDSCAPE="$COMPONENTS/StatusBar_Landscape.qml"
-
-SYSTEMCALC="/opt/victronenergy/dbus-systemcalc-py/dbus_systemcalc.py"
 
 ACINPUT="$WIDGETS/AcInputWidget.qml"
 ACLOADS="$WIDGETS/AcLoadsWidget.qml"
