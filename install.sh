@@ -104,14 +104,28 @@ if [ -d "$OVERLAY_APP" ]; then
     # so the configured mounts are actually active now.
     bash "$OVERLAY_ENABLE"
 
-    if ! bash "$OVERLAY_CHECK" "$ORIG_GUI"; then
-        echo "ERROR: GUI v2 is not mounted on overlay-fs."
+    # The overlay helper may reuse an already-configured parent directory.
+    # Walk upward so a parent overlay also counts as covering this target.
+    overlay_path_is_active()
+    {
+        local dir="$1"
+        while [ "$dir" != "/" ]; do
+            if bash "$OVERLAY_CHECK" "$dir" >/dev/null 2>&1; then
+                return 0
+            fi
+            dir="$(dirname "$dir")"
+        done
+        return 1
+    }
+
+    if ! overlay_path_is_active "$ORIG_GUI"; then
+        echo "ERROR: GUI v2 is not covered by an active overlay-fs mount."
         echo "No files have been modified."
         exit 1
     fi
 
-    if ! bash "$OVERLAY_CHECK" "$SYSTEMCALC_DIR"; then
-        echo "ERROR: dbus-systemcalc-py is not mounted on overlay-fs."
+    if ! overlay_path_is_active "$SYSTEMCALC_DIR"; then
+        echo "ERROR: dbus-systemcalc-py is not covered by an active overlay-fs mount."
         echo "No files have been modified."
         exit 1
     fi
