@@ -423,14 +423,88 @@ solar_installed()
 preflight_all()
 {
     PREFLIGHT_BATTERY=0; PREFLIGHT_SENSORS=0; PREFLIGHT_AC_INPUT=0; PREFLIGHT_AC_LOADS=0; PREFLIGHT_SOLAR=0
-    echo; echo "======================================"; echo " PRE-FLIGHT - no files changed"; echo "======================================"
-    if [ -f "$SYSTEMCALC" ] && [ -w "$SYSTEMCALC" ] && grep -Fq "newvalues['/Dc/Battery/TimeToGo'] = self._dbusmonitor.get_value" "$SYSTEMCALC" && ! battery_installed && ! compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null; then PREFLIGHT_BATTERY=1; echo "Battery Time Estimator: READY"; elif battery_installed; then echo "Battery Time Estimator: ALREADY INSTALLED"; else echo "Battery Time Estimator: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$STATUSBAR_LANDSCAPE" ] && [ -w "$STATUSBAR_LANDSCAPE" ] && grep -Fq "id: clockLabel" "$STATUSBAR_LANDSCAPE" && ! sensors_installed && ! compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null; then PREFLIGHT_SENSORS=1; echo "Live Sensor Status Bar: READY"; elif sensors_installed; then echo "Live Sensor Status Bar: ALREADY INSTALLED"; else echo "Live Sensor Status Bar: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$ACINPUT" ] && [ -w "$ACINPUT" ] && grep -Fq "id: sideGaugeLoader" "$ACINPUT" && grep -Fq "inOverviewWidget: true" "$ACINPUT" && ! ac_input_installed && ! compgen -G "$ACINPUT.bak-ac-*" > /dev/null; then PREFLIGHT_AC_INPUT=1; echo "AC Input Widget: READY FOR FULL COMPATIBILITY CHECK"; elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"; else echo "AC Input Widget: SKIPPED - original loader marker missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$ACLOADS" ] && [ -w "$ACLOADS" ] && grep -Fq "contentItem: AcWidgetContent {" "$ACLOADS" && ! ac_loads_installed && ! compgen -G "$ACLOADS.bak-ac-*" > /dev/null; then PREFLIGHT_AC_LOADS=1; echo "AC Loads Widget: READY"; elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"; else echo "AC Loads Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
-    if [ -f "$SOLAR" ] && [ -w "$SOLAR" ] && grep -Fq "_showPhases || _canShowGraph" "$SOLAR" && ! solar_installed && ! compgen -G "$SOLAR.bak-solar-*" > /dev/null; then PREFLIGHT_SOLAR=1; echo "Smaller Solar Widget: READY"; elif solar_installed; then echo "Smaller Solar Widget: ALREADY INSTALLED"; else echo "Smaller Solar Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    echo
+    echo "======================================"
+    echo " PRE-FLIGHT - no files changed"
+    echo "======================================"
+
+    if [ -f "$SYSTEMCALC" ] && [ -r "$SYSTEMCALC" ] && [ -w "$SYSTEMCALC" ] && grep -Fq "newvalues['/Dc/Battery/TimeToGo'] = self._dbusmonitor.get_value" "$SYSTEMCALC" && ! battery_installed; then
+        PREFLIGHT_BATTERY=1; echo "Battery Time Estimator: READY"
+    elif battery_installed; then echo "Battery Time Estimator: ALREADY INSTALLED"
+    else echo "Battery Time Estimator: SKIPPED - systemcalc target, permissions or insertion point check failed"
+    fi
+
+    if [ -f "$STATUSBAR_LANDSCAPE" ] && [ -r "$STATUSBAR_LANDSCAPE" ] && [ -w "$STATUSBAR_LANDSCAPE" ] && grep -Fq "id: clockLabel" "$STATUSBAR_LANDSCAPE" && ! sensors_installed; then
+        PREFLIGHT_SENSORS=1; echo "Live Sensor Status Bar: READY"
+    elif sensors_installed; then echo "Live Sensor Status Bar: ALREADY INSTALLED"
+    else echo "Live Sensor Status Bar: SKIPPED - status bar target, permissions or insertion point check failed"
+    fi
+
+    # Test the complete exact insertion block, not just a couple of words.
+    # This is the same marker used by install_ac().
+    if [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ] && ! ac_input_installed; then
+        python3 - "$ACINPUT" <<'PY'
+import sys
+data = open(sys.argv[1], encoding="utf-8").read()
+marker = '''\t\tLoader {
+\t\t\tid: sideGaugeLoader
+
+\t\t\tanchors {
+\t\t\t\ttop: parent.top
+\t\t\t\tbottom: parent.bottom
+\t\t\t\tright: parent.right
+\t\t\t}
+\t\t\tactive: root._showSideGauge
+\t\t\tsourceComponent: ThreePhaseBarGauge {
+\t\t\t\tvalueType: VenusOS.Gauges_ValueType_NeutralPercentage
+\t\t\t\tphaseModel: root.input.phases
+\t\t\t\tminimumValue: root.inputInfo?.minimumCurrent ?? NaN
+\t\t\t\tmaximumValue: root.inputInfo?.maximumCurrent ?? NaN
+\t\t\t\tinputMode: true
+\t\t\t\tanimationEnabled: root.animationEnabled
+\t\t\t\tinOverviewWidget: true
+\t\t\t}
+\t\t}
+'''
+count = data.count(marker)
+sys.exit(0 if count == 1 else 1)
+PY
+        if [ "$?" -eq 0 ]; then PREFLIGHT_AC_INPUT=1; echo "AC Input Widget: READY - exact original Loader found once"
+        else echo "AC Input Widget: SKIPPED - exact Venus OS 3.8 Loader not found exactly once in $ACINPUT"
+        fi
+    elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"
+    else echo "AC Input Widget: SKIPPED - target missing, unreadable or not writable"
+    fi
+
+    if [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ] && ! ac_loads_installed; then
+        python3 - "$ACLOADS" <<'PY'
+import sys
+data = open(sys.argv[1], encoding="utf-8").read()
+marker = '''\tcontentItem: AcWidgetContent {
+\t\twidget: root
+\t\ticonSource: "qrc:/images/acloads.svg"
+\t\tgaugeValueType: VenusOS.Gauges_ValueType_RisingPercentage
+\t\tgaugeMaximumValue: Global.system.load.maximumAcCurrent
+\t}
+'''
+count = data.count(marker)
+sys.exit(0 if count == 1 else 1)
+PY
+        if [ "$?" -eq 0 ]; then PREFLIGHT_AC_LOADS=1; echo "AC Loads Widget: READY - exact original contentItem found once"
+        else echo "AC Loads Widget: SKIPPED - exact Venus OS 3.8 contentItem not found exactly once in $ACLOADS"
+        fi
+    elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"
+    else echo "AC Loads Widget: SKIPPED - target missing, unreadable or not writable"
+    fi
+
+    if [ -f "$SOLAR" ] && [ -r "$SOLAR" ] && [ -w "$SOLAR" ] && grep -Fq "_showPhases || _canShowGraph" "$SOLAR" && ! solar_installed; then
+        PREFLIGHT_SOLAR=1; echo "Smaller Solar Widget: READY"
+    elif solar_installed; then echo "Smaller Solar Widget: ALREADY INSTALLED"
+    else echo "Smaller Solar Widget: SKIPPED - solar target, permissions or insertion point check failed"
+    fi
     echo
 }
+
 # ============================================================
 # Battery Time Estimator
 # ============================================================
@@ -858,9 +932,13 @@ with open(file, "w") as f:
 print("✅ AC Input Widget modified")
 PY
 
-    echo "AC Input installed"
-
-	NEED_RESTART=1
+    if [ "$?" -eq 0 ]; then
+        echo "AC Input installed"
+        NEED_RESTART=1
+    else
+        echo "FAILED: AC Input was not installed. Removing the unused backup."
+        rm -f "$BACKUP"
+    fi
     else
         echo "AC Input Widget skipped by pre-flight; no backup or changes made."
     fi
@@ -968,9 +1046,13 @@ with open(file, "w") as f:
 print("✅ AC Loads Widget modified")
 PY
 
-    NEED_RESTART=1
-
-    echo "AC Loads installed"
+    if [ "$?" -eq 0 ]; then
+        NEED_RESTART=1
+        echo "AC Loads installed"
+    else
+        echo "FAILED: AC Loads was not installed. Removing the unused backup."
+        rm -f "$BACKUP"
+    fi
     else
         echo "AC Loads Widget skipped by pre-flight; no backup or changes made."
     fi
