@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.10
+# Version 1.11
 #
 
-set -e
+set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.10"
+MOD_VERSION="1.11"
 
 # ============================================================
 # Terminal colours
@@ -412,6 +412,19 @@ solar_installed()
 
 
 
+
+# Read-only pre-flight checks. All mods are checked before Install All makes changes.
+preflight_all()
+{
+    PREFLIGHT_BATTERY=0; PREFLIGHT_SENSORS=0; PREFLIGHT_AC_INPUT=0; PREFLIGHT_AC_LOADS=0; PREFLIGHT_SOLAR=0
+    echo; echo "======================================"; echo " PRE-FLIGHT - no files changed"; echo "======================================"
+    if [ -f "$SYSTEMCALC" ] && [ -w "$SYSTEMCALC" ] && grep -Fq "newvalues['/Dc/Battery/TimeToGo'] = self._dbusmonitor.get_value" "$SYSTEMCALC" && ! battery_installed; then PREFLIGHT_BATTERY=1; echo "Battery Time Estimator: READY"; elif battery_installed; then echo "Battery Time Estimator: ALREADY INSTALLED"; else echo "Battery Time Estimator: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$STATUSBAR_LANDSCAPE" ] && [ -w "$STATUSBAR_LANDSCAPE" ] && grep -Fq "id: clockLabel" "$STATUSBAR_LANDSCAPE" && ! sensors_installed; then PREFLIGHT_SENSORS=1; echo "Live Sensor Status Bar: READY"; elif sensors_installed; then echo "Live Sensor Status Bar: ALREADY INSTALLED"; else echo "Live Sensor Status Bar: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$ACINPUT" ] && [ -w "$ACINPUT" ] && grep -Fq "id: sideGaugeLoader" "$ACINPUT" && grep -Fq "inOverviewWidget: true" "$ACINPUT" && ! ac_input_installed; then PREFLIGHT_AC_INPUT=1; echo "AC Input Widget: READY FOR FULL COMPATIBILITY CHECK"; elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"; else echo "AC Input Widget: SKIPPED - original loader marker missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$ACLOADS" ] && [ -w "$ACLOADS" ] && grep -Fq "contentItem: AcWidgetContent {" "$ACLOADS" && ! ac_loads_installed; then PREFLIGHT_AC_LOADS=1; echo "AC Loads Widget: READY"; elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"; else echo "AC Loads Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    if [ -f "$SOLAR" ] && [ -w "$SOLAR" ] && grep -Fq "_showPhases || _canShowGraph" "$SOLAR" && ! solar_installed; then PREFLIGHT_SOLAR=1; echo "Smaller Solar Widget: READY"; elif solar_installed; then echo "Smaller Solar Widget: ALREADY INSTALLED"; else echo "Smaller Solar Widget: SKIPPED - insertion point missing, backup conflict, or file inaccessible"; fi
+    echo
+}
 # ============================================================
 # Battery Time Estimator
 # ============================================================
@@ -724,17 +737,7 @@ remove_sensor_icons
 install_ac()
 {
 
-if ac_input_installed || ac_loads_installed; then
-
-    echo
-    echo "⚠ AC Widget mod backup detected!"
-    echo "A previous modification exists."
-    echo "Restore the original before installing again."
-    echo
-
-    return 1
-
-fi
+# AC Input and AC Loads are checked separately; neither blocks the other.
 
 
 echo "Installing AC Widget Enhancements"
@@ -1321,33 +1324,14 @@ case "$OPTION" in
 
 5)
 
-	echo
-	echo "Installing all mods..."
-	echo
-
-	if battery_installed; then
-		echo "Battery Time Estimator already installed - skipping"
-	else
-		install_battery
-	fi
-
-	if sensors_installed; then
-		echo "Live Sensor Status Bar already installed - skipping"
-	else
-		install_sensors
-	fi
-
-	if ac_input_installed || ac_loads_installed; then
-		echo "AC Widget Enhancements already installed - skipping"
-	else
-		install_ac
-	fi
-
-	if solar_installed; then
-		echo "Smaller Solar Widget already installed - skipping"
-	else
-		install_solar
-	fi
+    preflight_all
+    echo "Installing mods that passed pre-flight..."
+    if [ "$PREFLIGHT_BATTERY" = "1" ]; then install_battery; fi
+    if [ "$PREFLIGHT_SENSORS" = "1" ]; then install_sensors; fi
+    if [ "$PREFLIGHT_AC_INPUT" = "1" ] || [ "$PREFLIGHT_AC_LOADS" = "1" ]; then install_ac; fi
+    if [ "$PREFLIGHT_SOLAR" = "1" ]; then install_solar; fi
+    echo
+    echo "Installation pass complete. Incompatible or previously installed mods were skipped."
 
 ;;
 
@@ -1412,7 +1396,7 @@ esac
 
 if [ "$NEED_SYSTEMCALC_RESTART" = "1" ]; then
     echo "Restarting systemcalc..."
-    svc -t /service/dbus-systemcalc-py
+    if svc -t /service/dbus-systemcalc-py; then echo "Systemcalc restart successful."; else echo "ERROR: Systemcalc restart failed."; fi
 fi
 
 if [ "$NEED_RESTART" = "1" ]; then
@@ -1422,9 +1406,9 @@ if [ "$NEED_RESTART" = "1" ]; then
     # Venus OS on Raspberry Pi exposes gui-v2 directly; some GX builds use
     # start-gui. Restart the service that exists on this device.
     if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then
-        svc -t /service/gui-v2
+        if svc -t /service/gui-v2; then echo "GUI restart successful."; else echo "ERROR: GUI restart failed."; fi
     elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then
-        svc -t /service/start-gui
+        if svc -t /service/start-gui; then echo "GUI restart successful."; else echo "ERROR: GUI restart failed."; fi
     else
         echo "WARNING: Could not find /service/gui-v2 or /service/start-gui."
     fi
