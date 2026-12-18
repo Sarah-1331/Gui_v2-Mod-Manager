@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.11
+# Version 1.12
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.11"
+MOD_VERSION="1.12"
 
 # ============================================================
 # Terminal colours
