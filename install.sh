@@ -3,12 +3,54 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.9
+# Version 1.10
 #
 
 set -e
 
-MOD_VERSION="1.9"
+MOD_VERSION="1.10"
+
+# ============================================================
+# Terminal colours
+# ============================================================
+
+# Disable ANSI colours when output is redirected or NO_COLOR is set.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[0;33m'
+    BLUE='\033[0;34m'
+    MAGENTA='\033[0;35m'
+    CYAN='\033[0;36m'
+    BOLD='\033[1m'
+    RESET='\033[0m'
+else
+    RED=''
+    GREEN=''
+    YELLOW=''
+    BLUE=''
+    MAGENTA=''
+    CYAN=''
+    BOLD=''
+    RESET=''
+fi
+
+# Apply consistent semantic colours to installer messages.
+echo()
+{
+    local message="$*"
+    local colour="$RESET"
+
+    case "$message" in
+        *"ERROR:"*|*"❌"*|*"Invalid "*|*"not found:"*) colour="$RED" ;;
+        *"WARNING:"*|*"WARNING "*|*"⚠"*|*"cancelled"*) colour="$YELLOW" ;;
+        *"✅"*|*"installed"*|*"successfully"*|*"preserved."*|*"removed."*|*"syntax OK"*) colour="$GREEN" ;;
+        *"===="*|*"----"*|*"Venus OS GUI v2 Mod Manager"*|*"Installed Mods:"*|*"Installing "*|*"Removing "*|*"What would you like"*|*"Choose ["*|*"Select:"*|*"GUI MOD REMOVAL COMPLETE"*) colour="$CYAN" ;;
+        *"1)"*|*"2)"*|*"3)"*|*"4)"*|*"5)"*|*"6)"*|*"7)"*) colour="$MAGENTA" ;;
+    esac
+
+    printf '%b%s%b\n' "$colour" "$message" "$RESET"
+}
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
 SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
