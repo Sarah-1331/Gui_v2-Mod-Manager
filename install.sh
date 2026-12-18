@@ -8,7 +8,7 @@
 
 set -e
 
-MOD_VERSION="1.4"
+MOD_VERSION="1.5"
 
 ORIG_GUI="/opt/victronenergy/gui-v2"
 SYSTEMCALC_DIR="/opt/victronenergy/dbus-systemcalc-py"
@@ -18,6 +18,8 @@ OVERLAY_APP="/data/apps/overlay-fs"
 OVERLAY_ADD="$OVERLAY_APP/add-app-and-directory.sh"
 OVERLAY_ENABLE="$OVERLAY_APP/enable.sh"
 OVERLAY_CHECK="$OVERLAY_APP/check-folder.sh"
+OVERLAY_REMOVE="$OVERLAY_APP/remove-app.sh"
+OVERLAY_CONF="$OVERLAY_APP/overlay-fs.conf"
 
 NEED_RESTART=0
 NEED_SYSTEMCALC_RESTART=0
@@ -967,6 +969,50 @@ restore_file "$ACLOADS" "ac"
 
 }
 # ============================================================
+# Remove this mod's overlay-fs registrations
+# ============================================================
+
+remove_overlay_registrations()
+{
+    if [ ! -d "$OVERLAY_APP" ]; then
+        echo "overlay-fs is not installed - no overlay registrations to remove."
+        return 0
+    fi
+
+    if [ ! -f "$OVERLAY_REMOVE" ] || [ ! -f "$OVERLAY_CONF" ]; then
+        echo "WARNING: overlay-fs removal helper or configuration is missing."
+        echo "The mod files have been restored, but overlay registrations were left unchanged."
+        return 1
+    fi
+
+    echo
+    echo "Removing GUI Mod Manager overlay registrations..."
+
+    if grep -qF "gui-v2-mod-manager" "$OVERLAY_CONF"; then
+        bash "$OVERLAY_REMOVE" gui-v2-mod-manager
+    else
+        echo "GUI overlay registration is already absent."
+    fi
+
+    if grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF"; then
+        bash "$OVERLAY_REMOVE" gui-v2-mod-manager-systemcalc
+    else
+        echo "Systemcalc overlay registration is already absent."
+    fi
+
+    # The overlay-fs remove-app helper unmounts a directory only when no other
+    # registered application uses it. Do not delete overlay-fs data directories:
+    # they may contain changes belonging to other applications, or retained
+    # copy-up files needed by another app sharing the same overlay.
+    NEED_RESTART=1
+    NEED_SYSTEMCALC_RESTART=1
+
+    echo "This mod's overlay registrations have been removed."
+    echo "Shared overlay-fs installation and data have been preserved."
+}
+
+
+# ============================================================
 # Status Display
 # ============================================================
 
@@ -1142,6 +1188,8 @@ case "$OPTION" in
 		echo "Smaller Solar Widget not installed - skipping"
 	fi
 
+    remove_overlay_registrations
+
 ;;
 
 
@@ -1176,7 +1224,16 @@ fi
 if [ "$NEED_RESTART" = "1" ]; then
     echo "Restarting Venus GUI..."
     sleep 2
-    svc -t /service/start-gui
+
+    # Venus OS on Raspberry Pi exposes gui-v2 directly; some GX builds use
+    # start-gui. Restart the service that exists on this device.
+    if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then
+        svc -t /service/gui-v2
+    elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then
+        svc -t /service/start-gui
+    else
+        echo "WARNING: Could not find /service/gui-v2 or /service/start-gui."
+    fi
 fi
 
 
