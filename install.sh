@@ -8,7 +8,7 @@
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.14"
+MOD_VERSION="1.15"
 
 # ============================================================
 # Terminal colours
@@ -416,6 +416,74 @@ solar_installed()
         ! grep -qF "_showPhases || _canShowGraph" "$SOLAR"
 }
 
+# Detect one unambiguous VE.Bus service and verify its six L1 AC items.
+# GetValue success is sufficient: installation does not require live AC voltage.
+VEbus_SERVICE=""
+AC_VEBUS_REASON="VE.Bus service detection has not run."
+
+detect_vebus_service()
+{
+    VEbus_SERVICE=""
+    AC_VEBUS_REASON=""
+
+    if ! command -v dbus-send >/dev/null 2>&1; then
+        AC_VEBUS_REASON="dbus-send is unavailable; cannot inspect VE.Bus services."
+        echo "AC widget detection: $AC_VEBUS_REASON"
+        return 1
+    fi
+
+    local services candidate item candidate_ok
+    local -a valid_services=()
+
+    services="$(dbus-send --system --dest=org.freedesktop.DBus \
+        --type=method_call --print-reply \
+        /org/freedesktop/DBus org.freedesktop.DBus.ListNames 2>/dev/null |
+        sed -n 's/.*string "\(com\.victronenergy\.vebus\.[^"]*\)".*/\1/p' | sort -u)"
+
+    if [ -z "$services" ]; then
+        AC_VEBUS_REASON="No com.victronenergy.vebus.* service is registered on D-Bus."
+        echo "AC widget detection: $AC_VEBUS_REASON"
+        return 1
+    fi
+
+    while IFS= read -r candidate; do
+        [ -n "$candidate" ] || continue
+        candidate_ok=1
+
+        for item in \
+            /Ac/ActiveIn/L1/V /Ac/ActiveIn/L1/I /Ac/ActiveIn/L1/F \
+            /Ac/Out/L1/V /Ac/Out/L1/I /Ac/Out/L1/F
+        do
+            if ! dbus-send --system --print-reply --dest="$candidate" \
+                "$item" com.victronenergy.BusItem.GetValue >/dev/null 2>&1; then
+                candidate_ok=0
+                break
+            fi
+        done
+
+        if [ "$candidate_ok" = "1" ]; then
+            valid_services+=("$candidate")
+        fi
+    done <<EOF
+$services
+EOF
+
+    if [ "${#valid_services[@]}" -eq 1 ]; then
+        VEbus_SERVICE="${valid_services[0]}"
+        AC_VEBUS_REASON=""
+        echo "VE.Bus service selected: $VEbus_SERVICE"
+        echo "AC Input ActiveIn and AC Loads Out L1 paths: verified"
+        return 0
+    elif [ "${#valid_services[@]}" -gt 1 ]; then
+        AC_VEBUS_REASON="Multiple VE.Bus services expose all required AC paths; selection is ambiguous: ${valid_services[*]}"
+    else
+        AC_VEBUS_REASON="No VE.Bus service exposes all six required AC L1 D-Bus items."
+    fi
+
+    echo "AC widget detection: $AC_VEBUS_REASON"
+    return 1
+}
+
 
 
 
@@ -424,10 +492,10 @@ solar_installed()
 # Pre-flight and installation use this same detector to prevent check/install drift.
 ac_widget_transform()
 {
-    local file="$1" mode="$2" kind="$3"
-    python3 - "$file" "$mode" "$kind" <<'PY'
+    local file="$1" mode="$2" kind="$3" service="$4"
+    python3 - "$file" "$mode" "$kind" "$service" <<'PY'
 import os, re, sys
-path, mode, kind = sys.argv[1:4]
+path, mode, kind, service = sys.argv[1:5]
 try:
     with open(path, encoding="utf-8") as f:
         data = f.read()
@@ -532,15 +600,15 @@ try:
 
 		VeQuickItem {
 			id: acVoltage
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/V"
+			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/ActiveIn/L1/V"
 		}
 		VeQuickItem {
 			id: acCurrent
-			uid: "dbus/com.victronenergy.system/Ac/Grid/L1/Current"
+			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/ActiveIn/L1/I"
 		}
 		VeQuickItem {
 			id: acFrequency
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/F"
+			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/ActiveIn/L1/F"
 		}'''
         updated = data[:closing + 1] + "\n\n" + live_values + data[closing + 1:]
 
@@ -567,15 +635,15 @@ try:
         extras = r'''
 		VeQuickItem {
 			id: acVoltage
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/V"
+			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/Out/L1/V"
 		}
 		VeQuickItem {
 			id: acCurrent
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/I"
+			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/Out/L1/I"
 		}
 		VeQuickItem {
 			id: acFrequency
-			uid: "dbus/com.victronenergy.vebus.ttyS4/Ac/Out/L1/F"
+			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/Out/L1/F"
 		}
 		Label {
 			id: acLiveLabel
@@ -607,6 +675,7 @@ try:
     else:
         raise ValueError("Unknown widget type")
 
+    updated = updated.replace("__VEBUS_SERVICE__", service)
     original_mode = os.stat(path).st_mode
     temp_path = path + ".gui-mod-manager.tmp"
     with open(temp_path, "w", encoding="utf-8") as f:
@@ -629,6 +698,8 @@ preflight_all()
     echo " PRE-FLIGHT - no files changed"
     echo "======================================"
 
+    detect_vebus_service || true
+
     if [ -f "$SYSTEMCALC" ] && [ -r "$SYSTEMCALC" ] && [ -w "$SYSTEMCALC" ] && grep -Fq "newvalues['/Dc/Battery/TimeToGo'] = self._dbusmonitor.get_value" "$SYSTEMCALC" && ! battery_installed; then
         PREFLIGHT_BATTERY=1; echo "Battery Time Estimator: READY"
     elif battery_installed; then echo "Battery Time Estimator: ALREADY INSTALLED"
@@ -641,23 +712,31 @@ preflight_all()
     else echo "Live Sensor Status Bar: SKIPPED - status bar target, permissions or insertion point check failed"
     fi
 
-    if [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ] && ! ac_input_installed; then
-        if ac_widget_transform "$ACINPUT" check input; then
+    if [ -n "$VEbus_SERVICE" ] && [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ] && ! ac_input_installed; then
+        if ac_widget_transform "$ACINPUT" check input "$VEbus_SERVICE"; then
             PREFLIGHT_AC_INPUT=1
             echo "AC Input Widget: READY - side-gauge structure recognised"
         else
-            echo "AC Input Widget: SKIPPED - supported side-gauge structure not found exactly once in $ACINPUT"
+            if [ -z "$VEbus_SERVICE" ]; then
+                echo "AC Input Widget: SKIPPED - $AC_VEBUS_REASON"
+            else
+                echo "AC Input Widget: SKIPPED - supported side-gauge structure not found exactly once in $ACINPUT"
+            fi
         fi
     elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"
     else echo "AC Input Widget: SKIPPED - target missing, unreadable or not writable"
     fi
 
-    if [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ] && ! ac_loads_installed; then
-        if ac_widget_transform "$ACLOADS" check loads; then
+    if [ -n "$VEbus_SERVICE" ] && [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ] && ! ac_loads_installed; then
+        if ac_widget_transform "$ACLOADS" check loads "$VEbus_SERVICE"; then
             PREFLIGHT_AC_LOADS=1
             echo "AC Loads Widget: READY - AcWidgetContent structure recognised"
         else
-            echo "AC Loads Widget: SKIPPED - supported AcWidgetContent structure not found exactly once in $ACLOADS"
+            if [ -z "$VEbus_SERVICE" ]; then
+                echo "AC Loads Widget: SKIPPED - $AC_VEBUS_REASON"
+            else
+                echo "AC Loads Widget: SKIPPED - supported AcWidgetContent structure not found exactly once in $ACLOADS"
+            fi
         fi
     elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"
     else echo "AC Loads Widget: SKIPPED - target missing, unreadable or not writable"
@@ -694,7 +773,9 @@ report_preflight_skips()
     if [ "$PREFLIGHT_AC_INPUT" != "1" ] && ! ac_input_installed; then
         skipped=$((skipped + 1))
         echo "SKIPPED: AC Input Widget"
-        if [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ]; then
+        if [ -z "$VEbus_SERVICE" ]; then
+            echo "Reason: $AC_VEBUS_REASON"
+        elif [ -f "$ACINPUT" ] && [ -r "$ACINPUT" ] && [ -w "$ACINPUT" ]; then
             echo "Reason: supported side-gauge Loader structure was not found exactly once."
         else
             echo "Reason: target is missing, unreadable or not writable."
@@ -706,7 +787,9 @@ report_preflight_skips()
     if [ "$PREFLIGHT_AC_LOADS" != "1" ] && ! ac_loads_installed; then
         skipped=$((skipped + 1))
         echo "SKIPPED: AC Loads Widget"
-        if [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ]; then
+        if [ -z "$VEbus_SERVICE" ]; then
+            echo "Reason: $AC_VEBUS_REASON"
+        elif [ -f "$ACLOADS" ] && [ -r "$ACLOADS" ] && [ -w "$ACLOADS" ]; then
             echo "Reason: supported AcWidgetContent structure was not found exactly once."
         else
             echo "Reason: target is missing, unreadable or not writable."
@@ -1068,7 +1151,7 @@ else
     if [ "$PREFLIGHT_AC_INPUT" = "1" ]; then
     backup_file "$ACINPUT" "ac"
 
-    ac_widget_transform "$ACINPUT" apply input
+    ac_widget_transform "$ACINPUT" apply input "$VEbus_SERVICE"
 
     if [ "$?" -eq 0 ]; then
         echo "AC Input installed"
@@ -1096,7 +1179,7 @@ else
     if [ "$PREFLIGHT_AC_LOADS" = "1" ]; then
     backup_file "$ACLOADS" "ac"
 
-    ac_widget_transform "$ACLOADS" apply loads
+    ac_widget_transform "$ACLOADS" apply loads "$VEbus_SERVICE"
 
     if [ "$?" -eq 0 ]; then
         NEED_RESTART=1
