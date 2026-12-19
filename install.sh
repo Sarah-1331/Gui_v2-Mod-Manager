@@ -3,7 +3,7 @@
 # Venus OS GUI v2 Mod Manager
 # Battery / Sensor / AC Enhancements
 #
-# Version 1.14
+# Version 1.15
 #
 
 set +e # Continue after individual mod failures.
@@ -600,15 +600,15 @@ try:
 
 		VeQuickItem {
 			id: acVoltage
-			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/ActiveIn/L1/V"
+			uid: "__VEBUS_SERVICE__/Ac/ActiveIn/L1/V"
 		}
 		VeQuickItem {
 			id: acCurrent
-			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/ActiveIn/L1/I"
+			uid: "__VEBUS_SERVICE__/Ac/ActiveIn/L1/I"
 		}
 		VeQuickItem {
 			id: acFrequency
-			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/ActiveIn/L1/F"
+			uid: "__VEBUS_SERVICE__/Ac/ActiveIn/L1/F"
 		}'''
         updated = data[:closing + 1] + "\n\n" + live_values + data[closing + 1:]
 
@@ -635,15 +635,15 @@ try:
         extras = r'''
 		VeQuickItem {
 			id: acVoltage
-			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/Out/L1/V"
+			uid: "__VEBUS_SERVICE__/Ac/Out/L1/V"
 		}
 		VeQuickItem {
 			id: acCurrent
-			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/Out/L1/I"
+			uid: "__VEBUS_SERVICE__/Ac/Out/L1/I"
 		}
 		VeQuickItem {
 			id: acFrequency
-			uid: "dbus/com.victronenergy.vebus.__VEBUS_SERVICE__/Ac/Out/L1/F"
+			uid: "__VEBUS_SERVICE__/Ac/Out/L1/F"
 		}
 		Label {
 			id: acLiveLabel
@@ -724,6 +724,7 @@ preflight_all()
             fi
         fi
     elif ac_input_installed; then echo "AC Input Widget: ALREADY INSTALLED"
+    elif [ -z "$VEbus_SERVICE" ]; then echo "AC Input Widget: SKIPPED - $AC_VEBUS_REASON"
     else echo "AC Input Widget: SKIPPED - target missing, unreadable or not writable"
     fi
 
@@ -739,6 +740,7 @@ preflight_all()
             fi
         fi
     elif ac_loads_installed; then echo "AC Loads Widget: ALREADY INSTALLED"
+    elif [ -z "$VEbus_SERVICE" ]; then echo "AC Loads Widget: SKIPPED - $AC_VEBUS_REASON"
     else echo "AC Loads Widget: SKIPPED - target missing, unreadable or not writable"
     fi
 
