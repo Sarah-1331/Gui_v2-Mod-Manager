@@ -153,7 +153,7 @@ if [ ! -d "$OVERLAY_APP" ]; then
             done
 
             OVERLAY_INSTALL="/tmp/install_overlay-fs.sh"
-            OVERLAY_INSTALL_URL="https://raw.githubusercontent.com/mr-manuel/venus-os_overlay-fs/master/install.sh"
+            OVERLAY_INSTALL_URL="https://raw.githubusercontent.com/Sarah-1331/venus-os_overlay-fs/master/install.sh"
 
             echo "Downloading overlay-fs installer..."
             wget -O "$OVERLAY_INSTALL" "$OVERLAY_INSTALL_URL"
