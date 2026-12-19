@@ -1336,93 +1336,69 @@ remove_overlay_registrations()
     echo "GUI MOD REMOVAL COMPLETE"
     echo "The Mod Manager's GUI modifications and its overlay registrations have been removed."
     echo
-    echo "The shared overlay-fs system is separate and may still be required by other applications."
-    echo
-    echo "What would you like to do with the shared overlay-fs installation?"
-    echo
-    echo "1) KEEP overlay-fs installed (recommended)"
-    echo "   Preserve the installation and all overlay data. Other applications can continue using it."
-    echo
-    echo "2) COMPLETELY UNINSTALL overlay-fs"
-    echo "   Disable overlay-fs and offer to delete its installation and ALL overlay data."
-    echo "   This can affect other applications that use overlay-fs."
-    echo
-    read -r -p "$(printf '%b' "${CYAN}Choose [1/2] (default 1): ${RESET}")" OVERLAY_REMOVE_CHOICE
-    OVERLAY_REMOVE_CHOICE="${OVERLAY_REMOVE_CHOICE:-1}"
 
-    case "$OVERLAY_REMOVE_CHOICE" in
-        1)
-            echo "Shared overlay-fs installation and data have been preserved."
-            ;;
-        2)
-            echo
-            OTHER_APPS="$(awk '
-                /^\// && NF >= 2 {
-                    count = split($2, names, ",")
-                    for (i = 1; i <= count; i++) {
-                        if (names[i] != "" && names[i] != "gui-v2-mod-manager" && names[i] != "gui-v2-mod-manager-systemcalc")
-                            print names[i]
-                    }
-                }
-            ' "$OVERLAY_CONF" | sort -u)"
+    OTHER_APPS="$(awk '
+        /^\// && NF >= 2 {
+            count = split($2, names, ",")
+            for (i = 1; i <= count; i++) {
+                if (names[i] != "" && names[i] != "gui-v2-mod-manager" && names[i] != "gui-v2-mod-manager-systemcalc")
+                    print names[i]
+            }
+        }
+    ' "$OVERLAY_CONF" | sort -u)"
 
-            if [ -n "$OTHER_APPS" ]; then
-                echo "WARNING: The following other applications are still registered with overlay-fs:"
-                printf '%s\n' "$OTHER_APPS" | while IFS= read -r APP_NAME; do
-                    [ -n "$APP_NAME" ] && echo "  - $APP_NAME"
-                done
+    if [ -n "$OTHER_APPS" ]; then
+        echo "The following other applications are registered with overlay-fs:"
+        printf '%s\n' "$OTHER_APPS" | while IFS= read -r APP_NAME; do
+            [ -n "$APP_NAME" ] && echo "  - $APP_NAME"
+        done
+        echo
+        echo "Uninstalling overlay-fs will disable these applications' overlays"
+        echo "and delete ALL overlay data belonging to the shared overlay-fs installation."
+    else
+        echo "No other application registrations were found."
+        echo "Uninstalling overlay-fs will delete all overlay data."
+    fi
+
+    if [ ! -f "$OVERLAY_UNINSTALL" ]; then
+        echo
+        echo "WARNING: overlay-fs uninstall script not found:"
+        echo "$OVERLAY_UNINSTALL"
+        echo "The shared overlay-fs installation has been left in place."
+    else
+        echo
+        read -r -p "Completely uninstall overlay-fs and delete ALL overlay data? [y/N]: " CONFIRM_FULL_REMOVE
+
+        case "$CONFIRM_FULL_REMOVE" in
+            y|Y|yes|YES|Yes)
                 echo
-                echo "Removing overlay-fs will disable their overlays and delete ALL overlay data."
-            else
-                echo "No other application registrations were found in the overlay-fs configuration."
-                echo "Removing overlay-fs will still delete all overlay data."
-            fi
+                echo "Stopping systemcalc before completely removing overlay-fs..."
+                if [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; then
+                    svc -d /service/dbus-systemcalc-py
+                    SYSTEMCALC_STOPPED=1
+                fi
 
-            echo
-            echo "This is a system-wide removal, not just removal of the GUI Mod Manager."
-            read -r -p "$(printf '%b' "${RED}${BOLD}FINAL WARNING: delete overlay-fs and ALL overlay data? [y/N]: ${RESET}")" CONFIRM_FULL_REMOVE
+                echo "Running the overlay-fs uninstall procedure..."
+                bash "$OVERLAY_UNINSTALL" --yes
 
-            case "$CONFIRM_FULL_REMOVE" in
-                y|Y|yes|YES|Yes)
-                    if [ ! -f "$OVERLAY_UNINSTALL" ]; then
-                        echo "ERROR: Official overlay-fs uninstall script not found:"
-                        echo "$OVERLAY_UNINSTALL"
-                        echo "Shared overlay-fs installation has been left in place."
-                    else
-                        echo
-                        echo "Stopping systemcalc before completely removing overlay-fs..."
-                        if [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; then
-                            svc -d /service/dbus-systemcalc-py
-                            SYSTEMCALC_STOPPED=1
-                        fi
+                if [ -d "$OVERLAY_APP" ]; then
+                    echo "WARNING: overlay-fs uninstall procedure finished, but the installation directory still exists."
+                else
+                    echo "overlay-fs installation directory has been removed."
+                fi
 
-                        echo "Running the official overlay-fs uninstall procedure..."
-                        bash "$OVERLAY_UNINSTALL"
-
-                        if [ -d "$OVERLAY_APP" ]; then
-                            echo "overlay-fs uninstall procedure finished, but the installation directory still exists."
-                            echo "It may have been retained at the confirmation prompt inside the official uninstaller."
-                        else
-                            echo "overlay-fs installation directory has been removed."
-                        fi
-
-                        if [ "$SYSTEMCALC_STOPPED" = "1" ]; then
-                            echo "Starting systemcalc..."
-                            svc -u /service/dbus-systemcalc-py
-                            SYSTEMCALC_STOPPED=0
-                            NEED_SYSTEMCALC_RESTART=0
-                        fi
-                    fi
-                    ;;
-                *)
-                    echo "Full overlay-fs removal cancelled; shared installation and data have been preserved."
-                    ;;
-            esac
-            ;;
-        *)
-            echo "Invalid selection. Keeping the shared overlay-fs installation and data."
-            ;;
-    esac
+                if [ "$SYSTEMCALC_STOPPED" = "1" ]; then
+                    echo "Starting systemcalc..."
+                    svc -u /service/dbus-systemcalc-py
+                    SYSTEMCALC_STOPPED=0
+                    NEED_SYSTEMCALC_RESTART=0
+                fi
+                ;;
+            *)
+                echo "Full overlay-fs removal cancelled; shared installation and data have been preserved."
+                ;;
+        esac
+    fi
 
     if [ "$GUI_STOPPED" = "1" ]; then
         echo "Starting Venus GUI..."
@@ -1436,7 +1412,6 @@ remove_overlay_registrations()
         NEED_SYSTEMCALC_RESTART=1
     fi
 }
-
 
 # ============================================================
 # Status Display
