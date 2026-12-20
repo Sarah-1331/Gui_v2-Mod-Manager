@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.19
+# Version 1.20
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.19"
+MOD_VERSION="1.20"
 
 # ============================================================
 # Terminal colours
@@ -121,164 +121,66 @@ remove_sensor_icons()
 
 
 # ============================================================
-# Optional overlay-fs installation
-# ============================================================
-
+# Mandatory overlay-fs installation and verification
+REMOTE_OVERLAY_DIR="/var/www/venus"
+REMOTE_OVERLAY_APP="gui-v2-mod-manager-remote-console"
 GUI_ROOT="$ORIG_GUI"
 
-USE_OVERLAY=0
-
+# There is deliberately no direct-write fallback.
 if [ ! -d "$OVERLAY_APP" ]; then
-    echo
-    echo "Overlay-fs is not currently installed."
-    echo
-    echo "Overlay-fs protects Venus OS system files by keeping modifications"
-    echo "in a separate writable layer rather than changing the base filesystem."
-    echo
-    echo "1) Install and use overlay-fs (recommended)"
-    echo "2) Continue without overlay-fs"
-    echo
-    read -r -p "$(printf '%b' "${CYAN}Choose [1/2] (default 1): ${RESET}")" OVERLAY_CHOICE
-    OVERLAY_CHOICE="${OVERLAY_CHOICE:-1}"
-
-    case "$OVERLAY_CHOICE" in
-        1)
-            echo
-            echo "Checking required download tools..."
-            for TOOL in wget unzip rsync; do
-                if ! command -v "$TOOL" >/dev/null 2>&1; then
-                    echo "ERROR: Required command '$TOOL' is not available."
-                    exit 1
-                fi
-            done
-
-            OVERLAY_INSTALL="/tmp/install_overlay-fs.sh"
-            OVERLAY_INSTALL_URL="https://raw.githubusercontent.com/Sarah-1331/venus-os_overlay-fs/master/install.sh"
-
-            echo "Downloading overlay-fs installer..."
-            wget -O "$OVERLAY_INSTALL" "$OVERLAY_INSTALL_URL"
-            if [ ! -s "$OVERLAY_INSTALL" ]; then
-                echo "ERROR: Could not download overlay-fs installer."
-                exit 1
-            fi
-
-            echo "Installing overlay-fs..."
-            bash "$OVERLAY_INSTALL"
-            rm -f "$OVERLAY_INSTALL"
-
-            if [ ! -d "$OVERLAY_APP" ]; then
-                echo "ERROR: overlay-fs installation did not create $OVERLAY_APP"
-                exit 1
-            fi
-            USE_OVERLAY=1
-            ;;
-        2)
-            echo
-            echo "Continuing without overlay-fs."
-            echo "Changes will be written directly to the Venus OS filesystem."
-            ;;
-        *)
-            echo "Invalid selection. Please run the installer again and choose 1 or 2."
-            exit 1
-            ;;
-    esac
-else
-    GUI_REGISTERED=0
-    SYSTEMCALC_REGISTERED=0
-
-    if [ -f "$OVERLAY_CONF" ]; then
-        grep -qF "gui-v2-mod-manager" "$OVERLAY_CONF" && GUI_REGISTERED=1
-        grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF" && SYSTEMCALC_REGISTERED=1
-    fi
-
-    if [ "$GUI_REGISTERED" = "1" ] && [ "$SYSTEMCALC_REGISTERED" = "1" ]; then
-        echo "This Mod Manager is already registered with overlay-fs."
-        USE_OVERLAY=1
-    else
-        echo
-        echo "An overlay-fs installation already exists."
-        echo "This Mod Manager is not fully registered with it."
-        echo
-        echo "1) Use the existing overlay-fs installation (recommended)"
-        echo "2) Continue without overlay-fs"
-        echo
-        read -r -p "Choose [1/2] (default 1): " OVERLAY_CHOICE
-        OVERLAY_CHOICE="${OVERLAY_CHOICE:-1}"
-
-        case "$OVERLAY_CHOICE" in
-            1)
-                USE_OVERLAY=1
-                ;;
-            2)
-                echo
-                echo "Continuing without overlay-fs."
-                echo "Existing shared overlay-fs installation will be left untouched."
-                echo "Changes will be written directly to the Venus OS filesystem."
-                ;;
-            *)
-                echo "Invalid selection. Please run the installer again and choose 1 or 2."
-                exit 1
-                ;;
-        esac
-    fi
-fi
-
-# ============================================================
-# Detect and prepare overlay-fs
-# ============================================================
-
-# overlay-fs exposes the merged filesystem at the ORIGINAL directory path.
-# Never use .../upper as GUI_ROOT: upper contains only changed files.
-GUI_ROOT="$ORIG_GUI"
-
-if [ "$USE_OVERLAY" = "1" ] && [ -d "$OVERLAY_APP" ]; then
-    echo "Overlay-fs installation found; enabling it for this Mod Manager."
-
-    for REQUIRED in "$OVERLAY_ADD" "$OVERLAY_ENABLE" "$OVERLAY_CHECK"; do
-        if [ ! -f "$REQUIRED" ]; then
-            echo "ERROR: Overlay-fs is present but a required helper is missing:"
-            echo "$REQUIRED"
-            exit 1
-        fi
+    echo "overlay-fs is required and is not installed; installing Sarah-1331's fork..."
+    for TOOL in wget unzip rsync; do
+        command -v "$TOOL" >/dev/null 2>&1 || { echo "ERROR: Required command $TOOL is unavailable."; exit 1; }
     done
-
-    # Register both directories used by this manager. The systemcalc code
-    # lives outside gui-v2 and needs its own overlay mapping.
-    bash "$OVERLAY_ADD" gui-v2-mod-manager "$ORIG_GUI"
-    bash "$OVERLAY_ADD" gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"
-
-    # Re-enable overlays in case registrations existed but had been disabled.
-    bash "$OVERLAY_ENABLE"
-
-    overlay_path_is_active()
-    {
-        local dir="$1"
-        while [ "$dir" != "/" ]; do
-            if bash "$OVERLAY_CHECK" "$dir" >/dev/null 2>&1; then
-                return 0
-            fi
-            dir="$(dirname "$dir")"
-        done
-        return 1
-    }
-
-    if ! overlay_path_is_active "$ORIG_GUI"; then
-        echo "ERROR: GUI v2 is not covered by an active overlay-fs mount."
-        echo "No files have been modified."
-        exit 1
+    OVERLAY_INSTALL="/tmp/gui-mod-manager-overlay-install.sh"
+    OVERLAY_INSTALL_URL="https://raw.githubusercontent.com/Sarah-1331/venus-os_overlay-fs/master/install.sh"
+    rm -f "$OVERLAY_INSTALL"
+    if ! wget -q -O "$OVERLAY_INSTALL" "$OVERLAY_INSTALL_URL" || [ ! -s "$OVERLAY_INSTALL" ]; then
+        rm -f "$OVERLAY_INSTALL"; echo "ERROR: Could not download overlay-fs installer."; exit 1
     fi
-
-    if ! overlay_path_is_active "$SYSTEMCALC_DIR"; then
-        echo "ERROR: dbus-systemcalc-py is not covered by an active overlay-fs mount."
-        echo "No files have been modified."
-        exit 1
+    if ! bash "$OVERLAY_INSTALL"; then
+        rm -f "$OVERLAY_INSTALL"; echo "ERROR: overlay-fs installation failed."; exit 1
     fi
-
-    echo "Overlay-fs is active for GUI v2 and systemcalc."
-else
-    echo "Overlay-fs not selected; using the standard Venus OS directories."
-    echo "Changes will be made directly to the root filesystem."
+    rm -f "$OVERLAY_INSTALL"
 fi
+
+for REQUIRED in "$OVERLAY_ADD" "$OVERLAY_ENABLE" "$OVERLAY_CHECK" "$OVERLAY_REMOVE" "$OVERLAY_UNINSTALL" "$OVERLAY_CONF"; do
+    if [ ! -f "$REQUIRED" ]; then
+        echo "ERROR: overlay-fs is incomplete: $REQUIRED"
+        echo "Refusing to write to the underlying Venus OS filesystem."; exit 1
+    fi
+done
+for REQUIRED_DIR in "$ORIG_GUI" "$SYSTEMCALC_DIR" "$REMOTE_OVERLAY_DIR"; do
+    if [ ! -d "$REQUIRED_DIR" ] || [ -L "$REQUIRED_DIR" ]; then
+        echo "ERROR: Required overlay directory is missing or a symlink: $REQUIRED_DIR"; exit 1
+    fi
+done
+
+# Register all three independently managed paths without mounting between
+# registrations. The helper adds an app token to an existing shared parent.
+if ! bash "$OVERLAY_ADD" --no-mount gui-v2-mod-manager "$ORIG_GUI"; then echo "ERROR: Could not register local GUI overlay."; exit 1; fi
+if ! bash "$OVERLAY_ADD" --no-mount gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"; then echo "ERROR: Could not register systemcalc overlay."; exit 1; fi
+if ! bash "$OVERLAY_ADD" --no-mount "$REMOTE_OVERLAY_APP" "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Could not register Remote Console overlay."; exit 1; fi
+
+echo "Enabling overlay-fs..."
+if ! bash "$OVERLAY_ENABLE"; then echo "ERROR: overlay-fs enable script reported failure."; exit 1; fi
+
+overlay_path_is_active()
+{
+    local dir="$1"
+    while [ "$dir" != "/" ]; do
+        if bash "$OVERLAY_CHECK" "$dir" >/dev/null 2>&1; then return 0; fi
+        dir="$(dirname "$dir")"
+    done
+    return 1
+}
+for CHECK_DIR in "$ORIG_GUI" "$SYSTEMCALC_DIR" "$REMOTE_OVERLAY_DIR"; do
+    if ! overlay_path_is_active "$CHECK_DIR"; then
+        echo "ERROR: No active overlay-fs mount covers $CHECK_DIR"
+        echo "Refusing to modify any Venus OS files."; exit 1
+    fi
+done
+echo "Active overlay-fs coverage verified for local GUI, systemcalc and Remote Console."
 
 COMPONENTS="$GUI_ROOT/Victron/VenusOS/components"
 WIDGETS="$COMPONENTS/widgets"
@@ -1286,133 +1188,75 @@ restore_file "$ACLOADS" "ac"
 
 remove_overlay_registrations()
 {
-    if [ ! -d "$OVERLAY_APP" ]; then
-        echo "overlay-fs is not installed - no overlay registrations to remove."
-        return 0
-    fi
-
+    if [ ! -d "$OVERLAY_APP" ]; then echo "overlay-fs is not installed - no registrations to remove."; return 0; fi
     if [ ! -f "$OVERLAY_REMOVE" ] || [ ! -f "$OVERLAY_CONF" ]; then
-        echo "WARNING: overlay-fs removal helper or configuration is missing."
-        echo "The mod files have been restored, but overlay registrations were left unchanged."
-        return 1
+        echo "WARNING: overlay-fs removal helper/config missing; registrations left unchanged."; return 1
     fi
-
-    echo
-    echo "Removing GUI Mod Manager overlay registrations..."
-
+    echo "Removing only this Mod Manager's overlay registrations..."
     GUI_SERVICE=""
+    if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then GUI_SERVICE="/service/gui-v2"
+    elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then GUI_SERVICE="/service/start-gui"; fi
+    GUI_STOPPED=0; SYSTEMCALC_STOPPED=0
 
-    if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then
-        GUI_SERVICE="/service/gui-v2"
-    elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then
-        GUI_SERVICE="/service/start-gui"
-    fi
-
-    GUI_STOPPED=0
-    SYSTEMCALC_STOPPED=0
-
-    if grep -qF "gui-v2-mod-manager" "$OVERLAY_CONF"; then
-        if [ -n "$GUI_SERVICE" ]; then
-            echo "Stopping Venus GUI before removing overlay..."
-            svc -d "$GUI_SERVICE"
-            GUI_STOPPED=1
-            sleep 3
-        else
-            echo "WARNING: GUI service not found; cannot stop it before unmount."
-        fi
-
-        bash "$OVERLAY_REMOVE" gui-v2-mod-manager
-    else
-        echo "GUI overlay registration is already absent."
-    fi
+    if grep -Eq '(^|[[:space:],])gui-v2-mod-manager([,[:space:]]|$)' "$OVERLAY_CONF"; then
+        if [ -n "$GUI_SERVICE" ]; then svc -d "$GUI_SERVICE"; GUI_STOPPED=1; sleep 3
+        else echo "WARNING: GUI service not found; cannot stop before unmount."; fi
+        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager; then echo "WARNING: Local GUI registration removal failed."; fi
+    else echo "Local GUI overlay registration is already absent."; fi
 
     if grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF"; then
-        bash "$OVERLAY_REMOVE" gui-v2-mod-manager-systemcalc
-    else
-        echo "Systemcalc overlay registration is already absent."
-    fi
+        if [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; then
+            svc -d /service/dbus-systemcalc-py; SYSTEMCALC_STOPPED=1
+        else echo "WARNING: systemcalc service not found; cannot stop before unmount."; fi
+        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager-systemcalc; then echo "WARNING: systemcalc registration removal failed."; fi
+    else echo "Systemcalc overlay registration is already absent."; fi
+
+    if grep -qF "$REMOTE_OVERLAY_APP" "$OVERLAY_CONF"; then
+        if [ -e /service/vrmlogger ] || [ -L /service/vrmlogger ]; then svc -d /service/vrmlogger; fi
+        if ! bash "$OVERLAY_REMOVE" "$REMOTE_OVERLAY_APP"; then echo "WARNING: Remote Console registration removal failed."; fi
+        if [ -e /service/vrmlogger ] || [ -L /service/vrmlogger ]; then svc -u /service/vrmlogger; fi
+    else echo "Remote Console overlay registration is already absent."; fi
 
     echo
     echo "GUI MOD REMOVAL COMPLETE"
-    echo "The Mod Manager's GUI modifications and its overlay registrations have been removed."
-    echo
-
+    echo "Only this Mod Manager's three registrations have been requested for removal."
     OTHER_APPS="$(awk '
         /^\// && NF >= 2 {
             count = split($2, names, ",")
             for (i = 1; i <= count; i++) {
-                if (names[i] != "" && names[i] != "gui-v2-mod-manager" && names[i] != "gui-v2-mod-manager-systemcalc")
-                    print names[i]
+                if (names[i] != "" && names[i] != "gui-v2-mod-manager" &&
+                    names[i] != "gui-v2-mod-manager-systemcalc" &&
+                    names[i] != "gui-v2-mod-manager-remote-console") print names[i]
             }
         }
     ' "$OVERLAY_CONF" | sort -u)"
-
     if [ -n "$OTHER_APPS" ]; then
-        echo "The following other applications are registered with overlay-fs:"
-        printf '%s\n' "$OTHER_APPS" | while IFS= read -r APP_NAME; do
-            [ -n "$APP_NAME" ] && echo "  - $APP_NAME"
-        done
-        echo
-        echo "Uninstalling overlay-fs will disable these applications' overlays"
-        echo "and delete ALL overlay data belonging to the shared overlay-fs installation."
-    else
-        echo "No other application registrations were found."
-        echo "Uninstalling overlay-fs will delete all overlay data."
-    fi
+        echo "Other applications still registered with overlay-fs:"
+        printf '%s\n' "$OTHER_APPS" | while IFS= read -r APP_NAME; do [ -n "$APP_NAME" ] && echo "  - $APP_NAME"; done
+        echo "A full uninstall disables their overlays and deletes ALL shared overlay data."
+    else echo "No other application registrations were found. Full uninstall deletes all remaining overlay data."; fi
 
     if [ ! -f "$OVERLAY_UNINSTALL" ]; then
-        echo
-        echo "WARNING: overlay-fs uninstall script not found:"
-        echo "$OVERLAY_UNINSTALL"
-        echo "The shared overlay-fs installation has been left in place."
+        echo "WARNING: overlay-fs uninstall script missing; shared installation preserved."
     else
-        echo
-        read -r -p "Completely uninstall overlay-fs and delete ALL overlay data? [y/N]: " CONFIRM_FULL_REMOVE
-
+        read -r -p "Completely uninstall overlay-fs and delete ALL shared overlay data? [y/N]: " CONFIRM_FULL_REMOVE
         case "$CONFIRM_FULL_REMOVE" in
             y|Y|yes|YES|Yes)
-                echo
-                echo "Stopping systemcalc before completely removing overlay-fs..."
-                if [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; then
-                    svc -d /service/dbus-systemcalc-py
-                    SYSTEMCALC_STOPPED=1
+                if [ "$SYSTEMCALC_STOPPED" = "0" ] && { [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; }; then
+                    svc -d /service/dbus-systemcalc-py; SYSTEMCALC_STOPPED=1
                 fi
-
-                echo "Running the overlay-fs uninstall procedure..."
                 bash "$OVERLAY_UNINSTALL" --yes
-
-                if [ -d "$OVERLAY_APP" ]; then
-                    echo "WARNING: overlay-fs uninstall procedure finished, but the installation directory still exists."
-                else
-                    echo "overlay-fs installation directory has been removed."
-                fi
-
-                if [ "$SYSTEMCALC_STOPPED" = "1" ]; then
-                    echo "Starting systemcalc..."
-                    svc -u /service/dbus-systemcalc-py
-                    SYSTEMCALC_STOPPED=0
-                    NEED_SYSTEMCALC_RESTART=0
-                fi
+                if [ -d "$OVERLAY_APP" ]; then echo "WARNING: overlay-fs directory still exists."
+                else echo "overlay-fs and all shared overlay data removed."; fi
                 ;;
-            *)
-                echo "Full overlay-fs removal cancelled; shared installation and data have been preserved."
-                ;;
+            *) echo "Full overlay-fs removal cancelled; shared installation/data preserved." ;;
         esac
     fi
-
-    if [ "$GUI_STOPPED" = "1" ]; then
-        echo "Starting Venus GUI..."
-        svc -u "$GUI_SERVICE"
-        NEED_RESTART=0
-    else
-        NEED_RESTART=1
-    fi
-
-    if [ "$SYSTEMCALC_STOPPED" = "0" ]; then
-        NEED_SYSTEMCALC_RESTART=1
-    fi
+    if [ "$GUI_STOPPED" = "1" ]; then svc -u "$GUI_SERVICE"; NEED_RESTART=0; else NEED_RESTART=1; fi
+    if [ "$SYSTEMCALC_STOPPED" = "1" ]; then
+        svc -u /service/dbus-systemcalc-py; NEED_SYSTEMCALC_RESTART=0
+    else NEED_SYSTEMCALC_RESTART=1; fi
 }
-
 
 # ============================================================
 # Remote Console all-in-one package (separate from local GUI mods)
@@ -1421,7 +1265,8 @@ remove_overlay_registrations()
 REMOTE_TARGET="/var/www/venus/gui-v2"
 REMOTE_STATE="/data/gui-v2-mod-manager/remote-console"
 REMOTE_BACKUP="$REMOTE_STATE/original"
-REMOTE_STAGE="$REMOTE_TARGET.mod-manager-stage"
+REMOTE_STAGE="$REMOTE_STATE/stage"
+REMOTE_ADDED_MANIFEST="$REMOTE_STATE/added-paths.json"
 REMOTE_MARKER=".gui-v2-mod-manager-remote-console"
 
 REMOTE_MANIFEST_ROOT="https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/main"
@@ -1528,163 +1373,139 @@ remote_console_installed()
 
 install_remote_console()
 {
-    local version url checksum archive old_target
-    version="$(remote_console_version)" || {
-        echo "Remote Console package not changed: Venus OS version is unsupported."
-        return 1
-    }
-
-    if remote_console_installed; then
-        echo "Remote Console modifications are already installed."
-        return 0
-    fi
-
-    if [ ! -d "$REMOTE_TARGET" ]; then
-        echo "ERROR: Remote Console directory not found: $REMOTE_TARGET"
-        return 1
-    fi
-
-    if [ -e "$REMOTE_BACKUP" ]; then
-        echo "ERROR: A previous Remote Console backup already exists."
-        echo "Refusing to overwrite it. Check $REMOTE_STATE before continuing."
-        return 1
-    fi
-
-    for command_name in wget sha256sum tar gzip python3 sed head; do
-        if ! command -v "$command_name" >/dev/null 2>&1; then
-            echo "ERROR: Required command '$command_name' is unavailable."
-            return 1
-        fi
+    local version url checksum archive package_details filename required_file
+    version="$(remote_console_version)" || { echo "Remote Console package not changed: unsupported Venus OS version."; return 1; }
+    if remote_console_installed; then echo "Remote Console modifications are already installed."; return 0; fi
+    if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Remote Console overlay is not active; refusing to write."; return 1; fi
+    if [ ! -d "$REMOTE_TARGET" ]; then echo "ERROR: Remote Console directory not found: $REMOTE_TARGET"; return 1; fi
+    if [ -e "$REMOTE_BACKUP" ]; then echo "ERROR: Previous Remote Console backup exists; refusing to overwrite."; return 1; fi
+    for command_name in wget sha256sum tar gzip python3 sed head cp; do
+        command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: Required command $command_name unavailable."; return 1; }
     done
 
-    local package_details filename
     package_details="$(remote_console_package_details "$version")" || return 1
     IFS='|' read -r url checksum filename <<< "$package_details"
-    if [ -z "$url" ] || [ -z "$checksum" ] || [ -z "$filename" ]; then
-        echo "ERROR: Remote Console package selection failed for Venus OS $version."
-        return 1
-    fi
+    [ -n "$url" ] && [ -n "$checksum" ] && [ -n "$filename" ] || { echo "ERROR: Package selection failed."; return 1; }
 
-    archive="/tmp/$filename"
-    rm -f "$archive"
-    rm -rf "$REMOTE_STAGE"
-    mkdir -p "$REMOTE_STATE" || return 1
-
-    echo "Downloading Remote Console package for Venus OS $version..."
-    if ! wget -O "$archive" "$url"; then
-        rm -f "$archive"
-        echo "ERROR: Remote Console download failed."
-        return 1
-    fi
-
-    if [ "$(sha256sum "$archive" | awk '{print $1}')" != "$checksum" ]; then
-        rm -f "$archive"
-        echo "ERROR: Remote Console package checksum does not match."
-        return 1
-    fi
-
-    if ! gzip -t "$archive" || ! tar -tzf "$archive" >/dev/null 2>&1; then
-        rm -f "$archive"
-        echo "ERROR: Remote Console package is not a valid archive."
-        return 1
-    fi
-
+    archive="/tmp/$filename"; rm -f "$archive"; rm -rf "$REMOTE_STAGE"
     mkdir -p "$REMOTE_STAGE" || return 1
-    if ! tar -xzf "$archive" -C "$REMOTE_STAGE"; then
-        rm -rf "$REMOTE_STAGE"
-        rm -f "$archive"
-        echo "ERROR: Could not extract Remote Console package."
-        return 1
+    echo "Downloading Remote Console package for Venus OS $version..."
+    if ! wget -O "$archive" "$url"; then rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Download failed."; return 1; fi
+    if [ "$(sha256sum "$archive" | awk '{print $1}')" != "$checksum" ]; then
+        rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Package checksum mismatch."; return 1
     fi
+    if ! gzip -t "$archive"; then rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Invalid gzip archive."; return 1; fi
+
+    # Reject absolute/traversal paths and links before extraction.
+    if ! python3 - "$archive" "$REMOTE_STAGE" <<'PY'
+import pathlib, sys, tarfile
+archive, destination = sys.argv[1:3]
+try:
+    with tarfile.open(archive, "r:gz") as bundle:
+        members = bundle.getmembers()
+        if not members: raise ValueError("archive is empty")
+        for member in members:
+            path = pathlib.PurePosixPath(member.name)
+            if path.is_absolute() or not path.parts or any(p in ("", ".", "..") for p in path.parts):
+                raise ValueError(f"unsafe path: {member.name}")
+            if not (member.isfile() or member.isdir()):
+                raise ValueError(f"unsupported entry type: {member.name}")
+        bundle.extractall(destination, members=members)
+except Exception as exc:
+    print(f"Archive validation/extraction failed: {exc}", file=sys.stderr); sys.exit(1)
+PY
+    then rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Safe archive validation failed."; return 1; fi
     rm -f "$archive"
 
     for required_file in index.html venus-gui-v2.js qtloader.js venus-gui-v2.wasm.gz venus-gui-v2.wasm.sha256; do
-        if [ ! -s "$REMOTE_STAGE/$required_file" ]; then
-            rm -rf "$REMOTE_STAGE"
-            echo "ERROR: Remote Console package is missing $required_file."
-            return 1
-        fi
+        if [ ! -s "$REMOTE_STAGE/$required_file" ]; then rm -rf "$REMOTE_STAGE"; echo "ERROR: Package missing $required_file."; return 1; fi
     done
     if [ ! -d "$REMOTE_STAGE/icons" ] || ! gzip -t "$REMOTE_STAGE/venus-gui-v2.wasm.gz"; then
-        rm -rf "$REMOTE_STAGE"
-        echo "ERROR: Remote Console package validation failed."
-        return 1
+        rm -rf "$REMOTE_STAGE"; echo "ERROR: Package validation failed."; return 1
     fi
 
     printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\n' "$version" > "$REMOTE_STAGE/$REMOTE_MARKER"
-
-    # Preserve the original Remote Console package independently of local GUI mods.
-    if ! cp -a "$REMOTE_TARGET" "$REMOTE_BACKUP"; then
-        rm -rf "$REMOTE_STAGE" "$REMOTE_BACKUP"
-        echo "ERROR: Could not back up the original Remote Console package."
-        return 1
+    mkdir -p "$REMOTE_STATE" "$REMOTE_BACKUP" || return 1
+    if ! cp -a "$REMOTE_TARGET/." "$REMOTE_BACKUP/"; then
+        rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not back up original Remote Console files."; return 1
     fi
 
-    old_target="$REMOTE_TARGET.mod-manager-old"
-    rm -rf "$old_target"
-    if ! mv "$REMOTE_TARGET" "$old_target"; then
-        rm -rf "$REMOTE_STAGE" "$REMOTE_BACKUP"
-        echo "ERROR: Could not stage the current Remote Console package."
-        return 1
-    fi
-    if ! mv "$REMOTE_STAGE" "$REMOTE_TARGET"; then
-        mv "$old_target" "$REMOTE_TARGET"
-        rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"
-        echo "ERROR: Could not install Remote Console package; original restored."
-        return 1
-    fi
+    # Record only paths added by this package; original files are restored
+    # from backup and unrelated files are not removed.
+    if ! python3 - "$REMOTE_STAGE" "$REMOTE_BACKUP" "$REMOTE_ADDED_MANIFEST" <<'PY'
+import json, pathlib, sys
+stage, backup, output = map(pathlib.Path, sys.argv[1:4])
+files, directories = [], []
+for item in sorted(stage.rglob("*")):
+    rel = item.relative_to(stage); original = backup / rel
+    if item.is_symlink(): raise SystemExit(f"Unexpected staged symlink: {rel}")
+    if item.is_dir():
+        if not original.exists(): directories.append(rel.as_posix())
+    elif item.is_file():
+        if not original.exists(): files.append(rel.as_posix())
+    else: raise SystemExit(f"Unsupported staged object: {rel}")
+output.write_text(json.dumps({"files": files, "directories": directories}), encoding="utf-8")
+PY
+    then rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not prepare restore manifest."; return 1; fi
 
-    rm -rf "$old_target"
-    echo "Remote Console modifications for Venus OS $version installed."
-    if [ -e /service/vrmlogger ]; then
-        svc -t /service/vrmlogger
+    # In-place copy only: never rename, remove or replace the overlay mountpoint.
+    if ! cp -a "$REMOTE_STAGE/." "$REMOTE_TARGET/"; then
+        echo "ERROR: Copy failed; restoring original files..."; remote_console_restore_original; return 1
+    fi
+    if ! remote_console_installed; then
+        echo "ERROR: Install marker missing; restoring original files..."; remote_console_restore_original; return 1
+    fi
+    rm -rf "$REMOTE_STAGE"
+    echo "Remote Console modifications for Venus OS $version installed through overlay-fs."
+    if [ -e /service/vrmlogger ]; then svc -t /service/vrmlogger
+    else echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."; fi
+}
+
+remote_console_restore_original()
+{
+    [ -d "$REMOTE_BACKUP" ] || { echo "ERROR: Original Remote Console backup is missing."; return 1; }
+    if [ -f "$REMOTE_ADDED_MANIFEST" ]; then
+        if ! python3 - "$REMOTE_TARGET" "$REMOTE_ADDED_MANIFEST" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+try:
+    data = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+    def safe(value):
+        rel = pathlib.PurePosixPath(value)
+        if rel.is_absolute() or not rel.parts or any(p in ("", ".", "..") for p in rel.parts):
+            raise ValueError(f"unsafe recorded path: {value}")
+        return root.joinpath(*rel.parts)
+    for value in sorted(data.get("files", []), reverse=True):
+        path = safe(value)
+        if path.is_file() or path.is_symlink(): path.unlink()
+    for value in sorted(data.get("directories", []), key=lambda x: x.count("/"), reverse=True):
+        path = safe(value)
+        if path.is_dir():
+            try: path.rmdir()
+            except OSError: pass
+except Exception as exc:
+    print(f"Could not remove package-added paths: {exc}", file=sys.stderr); sys.exit(1)
+PY
+        then echo "ERROR: Could not safely remove package-added paths; backup preserved."; return 1; fi
     else
-        echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."
+        echo "WARNING: Legacy install has no added-path manifest; restoring originals without deleting untracked files."
+        rm -f "$REMOTE_TARGET/$REMOTE_MARKER"
     fi
+    if ! cp -a "$REMOTE_BACKUP/." "$REMOTE_TARGET/"; then echo "ERROR: Restore failed; backup preserved."; return 1; fi
+    rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE" "$REMOTE_ADDED_MANIFEST" "$REMOTE_STATE"
+    return 0
 }
 
 remove_remote_console()
 {
-    local restore_stage old_target
-    if ! remote_console_installed; then
-        echo "Remote Console modifications are not marked as installed."
-        echo "No files were changed."
-        return 0
+    if ! remote_console_installed; then echo "Remote Console modifications are not marked as installed."; return 0; fi
+    if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then
+        echo "ERROR: Remote Console overlay is not active; refusing to restore through an unverified path."; return 1
     fi
-    if [ ! -d "$REMOTE_BACKUP" ]; then
-        echo "ERROR: Original Remote Console backup is missing."
-        echo "No files were changed."
-        return 1
-    fi
-
-    restore_stage="$REMOTE_TARGET.mod-manager-restore"
-    old_target="$REMOTE_TARGET.mod-manager-removing"
-    rm -rf "$restore_stage" "$old_target"
-
-    if ! cp -a "$REMOTE_BACKUP" "$restore_stage"; then
-        rm -rf "$restore_stage"
-        echo "ERROR: Could not prepare the original Remote Console package."
-        return 1
-    fi
-    if ! mv "$REMOTE_TARGET" "$old_target"; then
-        rm -rf "$restore_stage"
-        echo "ERROR: Could not stage the modified Remote Console package."
-        return 1
-    fi
-    if ! mv "$restore_stage" "$REMOTE_TARGET"; then
-        mv "$old_target" "$REMOTE_TARGET"
-        rm -rf "$restore_stage"
-        echo "ERROR: Could not restore the original package; modified package put back."
-        return 1
-    fi
-
-    rm -rf "$old_target" "$REMOTE_BACKUP" "$REMOTE_STATE"
-    echo "Original Remote Console package restored."
-    if [ -e /service/vrmlogger ]; then
-        svc -t /service/vrmlogger
-    else
-        echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."
-    fi
+    if ! remote_console_restore_original; then echo "ERROR: Original Remote Console package could not be restored."; return 1; fi
+    echo "Original Remote Console files restored in-place."
+    if [ -e /service/vrmlogger ]; then svc -t /service/vrmlogger
+    else echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."; fi
 }
 
 toggle_remote_console()
