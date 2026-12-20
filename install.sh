@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.21
+# Version 1.22
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.21"
+MOD_VERSION="1.22"
 
 # ============================================================
 # Terminal colours
@@ -1706,36 +1706,36 @@ else
     echo "1) Battery Time Estimator (TTG)  ❌ Not Installed"
 fi
 
-# Treat AC Input and AC Loads as separate checks. The combined bundle
-# also includes the independently packaged Remote Console modification.
+# Local touchscreen GUI enhancements and Remote Console are separate mods.
 GUI_ENHANCEMENTS_COUNT=0
 sensors_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 ac_input_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 ac_loads_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 solar_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
-remote_console_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
-if remote_console_installed; then
-    REMOTE_INSTALLED_CHANNEL="$(remote_console_channel)"
-    [ -n "$REMOTE_INSTALLED_CHANNEL" ] && echo "   - Remote Console Mod: $REMOTE_INSTALLED_CHANNEL"
-fi
 
-if [ "$GUI_ENHANCEMENTS_COUNT" -eq 5 ]; then
+if [ "$GUI_ENHANCEMENTS_COUNT" -eq 4 ]; then
     echo "2) GUI Enhancements              ✅ Installed"
 elif [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ]; then
-    echo "2) GUI Enhancements              ⚠ Partially Installed ($GUI_ENHANCEMENTS_COUNT/5)"
+    echo "2) GUI Enhancements              ⚠ Partially Installed ($GUI_ENHANCEMENTS_COUNT/4)"
 else
     echo "2) GUI Enhancements              ❌ Not Installed"
 fi
 echo "   - Smaller Solar Widget"
 echo "   - AC Input / Output Enhancements"
 echo "   - Live Sensor Status Bar"
-echo "   - Remote Console versions of these enhancements"
+
+if remote_console_installed; then
+    REMOTE_INSTALLED_CHANNEL="$(remote_console_channel)"
+    echo "3) Remote Console Mod            ✅ Installed ($REMOTE_INSTALLED_CHANNEL)"
+else
+    echo "3) Remote Console Mod            ❌ Not Installed"
+fi
 
 echo
 echo "--------------------------------------"
-echo "3) Install All"
-echo "4) Remove All"
-echo "5) Exit"
+echo "4) Install All"
+echo "5) Remove All"
+echo "6) Exit"
 echo
 
 read -r -p "$(printf '%b' "${CYAN}${BOLD}Select an option: ${RESET}")" OPTION
@@ -1752,22 +1752,20 @@ case "$OPTION" in
 ;;
 
 2)
-    if [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ] || sensors_backup_exists || ac_input_backup_exists || ac_loads_backup_exists || solar_backup_exists || [ -d "$REMOTE_BACKUP" ]; then
+    if [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ] || sensors_backup_exists || ac_input_backup_exists || ac_loads_backup_exists || solar_backup_exists; then
         echo
         echo "Removing installed GUI Enhancements..."
         if sensors_backup_exists; then remove_sensors || echo "ERROR: Sensor restoration failed; overlay retained."; fi
         if ac_input_backup_exists || ac_loads_backup_exists; then remove_ac || echo "ERROR: AC widget restoration failed; overlay retained."; fi
         if solar_backup_exists; then remove_solar || echo "ERROR: Solar widget restoration failed; overlay retained."; fi
-        if remote_console_installed || [ -d "$REMOTE_BACKUP" ]; then remove_remote_console || echo "ERROR: Remote Console restoration failed; overlay retained."; fi
         echo
         echo "GUI Enhancements removal pass complete."
     else
         preflight_all
-        echo "Installing GUI Enhancements and Remote Console Mods..."
+        echo "Installing local GUI Enhancements..."
         if [ "$PREFLIGHT_SENSORS" = "1" ]; then install_sensors; fi
         if [ "$PREFLIGHT_AC_INPUT" = "1" ] || [ "$PREFLIGHT_AC_LOADS" = "1" ]; then install_ac; fi
         if [ "$PREFLIGHT_SOLAR" = "1" ]; then install_solar; fi
-        if ! remote_console_installed; then install_remote_console; fi
         echo
         echo "GUI Enhancements installation pass complete."
         report_preflight_skips
@@ -1775,6 +1773,10 @@ case "$OPTION" in
 ;;
 
 3)
+    toggle_remote_console
+;;
+
+4)
     # Record the starting state so the final summary distinguishes newly
     # installed components from components that were already present.
     INITIAL_BATTERY=0; battery_installed && INITIAL_BATTERY=1
@@ -1800,7 +1802,7 @@ case "$OPTION" in
     echo "Install All pass complete."
 ;;
 
-4)
+5)
     echo
     echo "Removing all Mod Manager modifications..."
     echo
@@ -1817,7 +1819,7 @@ case "$OPTION" in
     fi
 ;;
 
-5)
+6)
     echo "Exit"
     exit 0
 ;;
