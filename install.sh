@@ -1434,7 +1434,7 @@ install_remote_console()
     echo
     echo "Choose the Remote Console Mod channel:"
     echo "  1) Stable - Stock Victron GUI-v2 (main)"
-    echo "  2) Test - Development build (test/current-development)"
+    echo "  2) Test - Development build (test)"
     read -r -p "Select channel [1/2, default 1]: " channel_choice
     case "$channel_choice" in
         ""|1)
@@ -1443,7 +1443,7 @@ install_remote_console()
             ;;
         2)
             REMOTE_CHANNEL_NAME="Test - Development"
-            REMOTE_CHANNEL_BRANCH="test/current-development"
+            REMOTE_CHANNEL_BRANCH="test"
             ;;
         *)
             echo "Remote Console installation cancelled; no files changed."
