@@ -1446,6 +1446,36 @@ PY
         rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not back up original Remote Console files."; return 1
     fi
 
+    # Reject symlinks and incompatible destination objects before writing
+    # through the live /var/www/venus overlay mountpoint.
+    if ! python3 - "$REMOTE_STAGE" "$REMOTE_TARGET" <<'PY'
+import pathlib, sys
+stage, target = map(pathlib.Path, sys.argv[1:3])
+try:
+    for item in stage.rglob("*"):
+        rel = item.relative_to(stage)
+        current = target
+        for index, part in enumerate(rel.parts):
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f"destination contains a symlink: {current}")
+            if current.exists():
+                if index < len(rel.parts)-1 and not current.is_dir():
+                    raise ValueError(f"destination parent is not a directory: {current}")
+                if index == len(rel.parts)-1:
+                    if item.is_dir() and not current.is_dir():
+                        raise ValueError(f"directory would replace non-directory: {current}")
+                    if item.is_file() and not current.is_file():
+                        raise ValueError(f"file would replace non-file: {current}")
+except Exception as exc:
+    print(f"Unsafe destination: {exc}", file=sys.stderr); sys.exit(1)
+PY
+    then
+        rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"
+        echo "ERROR: Unsafe existing destination path; no package files copied."
+        return 1
+    fi
+
     # Record only paths added by this package; original files are restored
     # from backup and unrelated files are not removed.
     if ! python3 - "$REMOTE_STAGE" "$REMOTE_BACKUP" "$REMOTE_ADDED_MANIFEST" <<'PY'
@@ -1467,10 +1497,10 @@ PY
 
     # In-place copy only: never rename, remove or replace the overlay mountpoint.
     if ! cp -a "$REMOTE_STAGE/." "$REMOTE_TARGET/"; then
-        echo "ERROR: Copy failed; restoring original files..."; remote_console_restore_original; return 1
+        echo "ERROR: Copy failed; removing partial package files and restoring originals..."; remote_console_restore_original force; return 1
     fi
     if ! remote_console_installed; then
-        echo "ERROR: Install marker missing; restoring original files..."; remote_console_restore_original; return 1
+        echo "ERROR: Install marker missing; removing package files and restoring originals..."; remote_console_restore_original force; return 1
     fi
     rm -rf "$REMOTE_STAGE"
     echo "Remote Console modifications for Venus OS $version installed through overlay-fs."
@@ -1482,7 +1512,7 @@ remote_console_restore_original()
 {
     [ -d "$REMOTE_BACKUP" ] || { echo "ERROR: Original Remote Console backup is missing."; return 1; }
     if [ -f "$REMOTE_ADDED_MANIFEST" ]; then
-        if ! python3 - "$REMOTE_TARGET" "$REMOTE_ADDED_MANIFEST" <<'PY'
+        if ! python3 - "$REMOTE_TARGET" "$REMOTE_ADDED_MANIFEST" "${1:-safe}" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1]).resolve()
 try:
@@ -1501,7 +1531,7 @@ try:
         path = safe(value)
         if path.is_symlink():
             continue
-        elif path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected:
+        elif path.is_file() and ((len(sys.argv) > 3 and sys.argv[3] == "force") or hashlib.sha256(path.read_bytes()).hexdigest() == expected):
             path.unlink()
     for value in sorted(data.get("directories", []), key=lambda x: x.count("/"), reverse=True):
         path = safe(value)
