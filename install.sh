@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.22
+# Version 1.23
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.22"
+MOD_VERSION="1.23"
 
 # ============================================================
 # Terminal colours
@@ -1299,7 +1299,10 @@ remove_overlay_registrations()
 
 REMOTE_TARGET="/var/www/venus/gui-v2"
 REMOTE_STATE="/data/gui-v2-mod-manager/remote-console"
-REMOTE_BACKUP="$REMOTE_STATE/original"
+REMOTE_BACKUP="$REMOTE_STATE/original" # Legacy-install recovery only
+REMOTE_UPPER_ROOT="/data/apps/overlay-fs/data/venus/upper/gui-v2"
+REMOTE_UPPER_BACKUP="$REMOTE_STATE/upper-original"
+REMOTE_UPPER_MANIFEST="$REMOTE_STATE/upper-state.json"
 REMOTE_STAGE="$REMOTE_STATE/stage"
 REMOTE_ADDED_MANIFEST="$REMOTE_STATE/added-paths.json"
 REMOTE_MARKER=".gui-v2-mod-manager-remote-console"
@@ -1446,7 +1449,8 @@ install_remote_console()
         echo "ERROR: Remote Console target is missing or is a symlink: $REMOTE_TARGET"
         return 1
     fi
-    if [ -e "$REMOTE_BACKUP" ]; then echo "ERROR: Previous Remote Console backup exists; refusing to overwrite."; return 1; fi
+    if [ -e "$REMOTE_STATE" ]; then echo "ERROR: Previous Remote Console state exists; refusing to overwrite."; return 1; fi
+    if [ ! -d "$REMOTE_UPPER_ROOT" ] || [ -L "$REMOTE_UPPER_ROOT" ]; then echo "ERROR: overlay-fs upper directory is missing or unsafe: $REMOTE_UPPER_ROOT"; return 1; fi
     for command_name in wget sha256sum tar gzip python3 sed head cp; do
         command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: Required command $command_name unavailable."; return 1; }
     done
@@ -1506,10 +1510,9 @@ PY
     fi
 
     printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\nChannel: %s\nBranch: %s\n' "$version" "$REMOTE_CHANNEL_NAME" "$REMOTE_CHANNEL_BRANCH" > "$REMOTE_STAGE/$REMOTE_MARKER"
-    mkdir -p "$REMOTE_STATE" "$REMOTE_BACKUP" || return 1
-    if ! cp -a "$REMOTE_TARGET/." "$REMOTE_BACKUP/"; then
-        rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not back up original Remote Console files."; return 1
-    fi
+    # Snapshot only the exact upper-layer paths this package will touch.
+    # The lower Venus OS tree is never copied, overwritten or restored.
+    mkdir -p "$REMOTE_STATE" "$REMOTE_UPPER_BACKUP" || return 1
 
     # Reject symlinks and incompatible destination objects before writing
     # through the live /var/www/venus overlay mountpoint.
@@ -1541,31 +1544,73 @@ PY
         return 1
     fi
 
-    # Record only paths added by this package; original files are restored
-    # from backup and unrelated files are not removed.
-    if ! python3 - "$REMOTE_STAGE" "$REMOTE_BACKUP" "$REMOTE_ADDED_MANIFEST" <<'PY'
-import hashlib, json, pathlib, sys
-stage, backup, output = map(pathlib.Path, sys.argv[1:4])
-files, directories = {}, []
-for item in sorted(stage.rglob("*")):
-    rel = item.relative_to(stage); original = backup / rel
-    if item.is_symlink(): raise SystemExit(f"Unexpected staged symlink: {rel}")
-    if item.is_dir():
-        if not original.exists(): directories.append(rel.as_posix())
-    elif item.is_file():
-        if not original.exists():
-            files[rel.as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
-    else: raise SystemExit(f"Unsupported staged object: {rel}")
-output.write_text(json.dumps({"files": files, "directories": directories}), encoding="utf-8")
+    # Record the pre-install state of every package path in the overlay upperdir.
+    # Existing upper files are saved individually; absent paths are removed on uninstall.
+    if ! python3 - "$REMOTE_STAGE" "$REMOTE_UPPER_ROOT" "$REMOTE_UPPER_BACKUP" "$REMOTE_UPPER_MANIFEST" <<'PY'
+import json, os, pathlib, shutil, stat, sys
+stage, upper, backup, output = map(pathlib.Path, sys.argv[1:5])
+try:
+    entries = {}
+    paths = set()
+    for item in stage.rglob("*"):
+        if item.is_symlink():
+            raise ValueError(f"unexpected staged symlink: {item.relative_to(stage)}")
+        rel = item.relative_to(stage)
+        paths.add(rel)
+        for parent in rel.parents:
+            if str(parent) != ".":
+                paths.add(parent)
+    for rel in sorted(paths, key=lambda p: (len(p.parts), p.as_posix())):
+        staged = stage / rel
+        current = upper / rel
+        probe = upper
+        for part in rel.parts[:-1]:
+            probe = probe / part
+            if probe.is_symlink():
+                raise ValueError(f"upper-layer parent is a symlink: {rel}")
+        if current.is_symlink():
+            raise ValueError(f"upper-layer path is a symlink: {rel}")
+        if not current.exists():
+            before = "absent"
+        elif current.is_dir():
+            if staged.exists() and not staged.is_dir():
+                raise ValueError(f"upper-layer directory conflicts with package file: {rel}")
+            before = "directory"
+        elif current.is_file():
+            if staged.is_dir():
+                raise ValueError(f"upper-layer file conflicts with package directory: {rel}")
+            before = "file"
+            saved = backup / rel
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            st = current.stat()
+            shutil.copy2(current, saved)
+            try: os.chown(saved, st.st_uid, st.st_gid)
+            except PermissionError: pass
+        else:
+            raise ValueError(f"unsupported upper-layer object: {rel}")
+        item = {"before": before}
+        if staged.is_file():
+            import hashlib
+            item["installed_sha256"] = hashlib.sha256(staged.read_bytes()).hexdigest()
+        entries[rel.as_posix()] = item
+    output.write_text(json.dumps({"schema_version": 2, "entries": entries}, indent=2), encoding="utf-8")
+except Exception as exc:
+    print(f"Could not snapshot overlay upper layer: {exc}", file=sys.stderr)
+    sys.exit(1)
 PY
-    then rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not prepare restore manifest."; return 1; fi
+    then
+        rm -rf "$REMOTE_STATE" "$REMOTE_STAGE"
+        echo "ERROR: Could not prepare a safe overlay-layer manifest; no package files copied."
+        return 1
+    fi
 
-    # In-place copy only: never rename, remove or replace the overlay mountpoint.
+    # Copy only into the active overlay mount. Uninstall reverses these exact
+    # upperdir changes, exposing untouched lower-layer Venus OS files again.
     if ! cp -a "$REMOTE_STAGE/." "$REMOTE_TARGET/"; then
-        echo "ERROR: Copy failed; removing partial package files and restoring originals..."; remote_console_restore_original force; return 1
+        echo "ERROR: Copy failed; removing partial overlay changes..."; remote_console_restore_original force; return 1
     fi
     if ! remote_console_installed; then
-        echo "ERROR: Install marker missing; removing package files and restoring originals..."; remote_console_restore_original force; return 1
+        echo "ERROR: Install marker missing; removing partial overlay changes..."; remote_console_restore_original force; return 1
     fi
     rm -rf "$REMOTE_STAGE"
     echo "Remote Console modifications for Venus OS $version installed through overlay-fs."
@@ -1575,7 +1620,97 @@ PY
 
 remote_console_restore_original()
 {
-    [ -d "$REMOTE_BACKUP" ] || { echo "ERROR: Original Remote Console backup is missing."; return 1; }
+    # Version 1.23+ installs own only the overlay upper-layer entries they
+    # create or replace. Remove/restore those entries without touching lowerdir.
+    if [ -f "$REMOTE_UPPER_MANIFEST" ]; then
+        if ! python3 - "$REMOTE_UPPER_ROOT" "$REMOTE_UPPER_BACKUP" "$REMOTE_UPPER_MANIFEST" "${1:-safe}" <<'PY'
+import hashlib, json, os, pathlib, shutil, sys
+upper, backup, manifest = map(pathlib.Path, sys.argv[1:4])
+force = len(sys.argv) > 4 and sys.argv[4] == "force"
+try:
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    if data.get("schema_version") != 2 or not isinstance(data.get("entries"), dict):
+        raise ValueError("unsupported overlay-state manifest")
+    entries = data["entries"]
+    def safe_path(value):
+        rel = pathlib.PurePosixPath(value)
+        if rel.is_absolute() or not rel.parts or any(p in ("", ".", "..") for p in rel.parts):
+            raise ValueError(f"unsafe recorded path: {value}")
+        current = upper
+        for part in rel.parts[:-1]:
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f"symlink parent blocks cleanup: {value}")
+        path = upper / rel
+        if path.is_symlink():
+            raise ValueError(f"symlink blocks cleanup: {value}")
+        return path
+    # Validate every path before changing anything. Preserve files changed by
+    # the user or another application instead of deleting someone else's work.
+    resolved = {}
+    for value, state in entries.items():
+        path = safe_path(value)
+        before = state.get("before")
+        if before not in ("absent", "directory", "file"):
+            raise ValueError(f"invalid prior state for {value}")
+        if before == "file":
+            saved = backup / pathlib.PurePosixPath(value)
+            if not saved.is_file() or saved.is_symlink():
+                raise ValueError(f"saved upper-layer original is missing: {value}")
+        if path.exists():
+            if before == "directory" or (before == "absent" and "installed_sha256" not in state):
+                if not path.is_dir():
+                    raise ValueError(f"unexpected file at directory path: {value}")
+            elif path.is_file():
+                expected = state.get("installed_sha256")
+                actual = hashlib.sha256(path.read_bytes()).hexdigest()
+                if not force and expected and actual != expected:
+                    raise ValueError(f"file changed since installation; preserving it: {value}")
+            else:
+                raise ValueError(f"unexpected object at {value}")
+        resolved[value] = (path, state)
+    # Restore/remove files first.
+    for value, (path, state) in sorted(resolved.items(), key=lambda pair: pair[0].count("/"), reverse=True):
+        before = state["before"]
+        if before == "file":
+            if path.exists() and path.is_dir():
+                raise ValueError(f"cannot restore file over directory: {value}")
+            saved = backup / pathlib.PurePosixPath(value)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temp = path.with_name(path.name + ".gvm-restore-tmp")
+            if temp.exists() or temp.is_symlink():
+                raise ValueError(f"restore temporary path already exists: {temp}")
+            shutil.copy2(saved, temp)
+            try:
+                st = saved.stat()
+                os.chown(temp, st.st_uid, st.st_gid)
+            except PermissionError:
+                pass
+            os.replace(temp, path)
+        elif before == "absent" and path.is_file():
+            path.unlink()
+    # Remove only directories that did not exist before and are now empty.
+    for value, (path, state) in sorted(resolved.items(), key=lambda pair: pair[0].count("/"), reverse=True):
+        if state["before"] == "absent" and path.is_dir():
+            try: path.rmdir()
+            except OSError: pass
+        elif state["before"] == "directory" and not path.exists():
+            path.mkdir(parents=True, exist_ok=True)
+except Exception as exc:
+    print(f"Overlay cleanup stopped safely: {exc}", file=sys.stderr)
+    sys.exit(1)
+PY
+        then
+            echo "ERROR: Overlay cleanup was incomplete; state and backups retained."
+            return 1
+        fi
+        rm -rf "$REMOTE_STATE"
+        return 0
+    fi
+
+    # Legacy v1.22 and earlier installs have no trustworthy record of which
+    # upperdir entries pre-dated the package. Keep their conservative restore.
+    [ -d "$REMOTE_BACKUP" ] || { echo "ERROR: No recognised Remote Console install state or legacy backup exists."; return 1; }
     if [ -f "$REMOTE_ADDED_MANIFEST" ]; then
         if ! python3 - "$REMOTE_TARGET" "$REMOTE_ADDED_MANIFEST" "${1:-safe}" <<'PY'
 import hashlib, json, pathlib, sys
@@ -1614,16 +1749,17 @@ PY
     if ! cp -a "$REMOTE_BACKUP/." "$REMOTE_TARGET/"; then echo "ERROR: Restore failed; backup preserved."; return 1; fi
     rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE" "$REMOTE_ADDED_MANIFEST" "$REMOTE_STATE"
     return 0
+    return 0
 }
 
 remote_console_backup_exists()
 {
-    [ -d "$REMOTE_BACKUP" ] && [ -f "$REMOTE_ADDED_MANIFEST" ]
+    { [ -f "$REMOTE_UPPER_MANIFEST" ] && [ -d "$REMOTE_UPPER_BACKUP" ]; } || { [ -d "$REMOTE_BACKUP" ] && [ -f "$REMOTE_ADDED_MANIFEST" ]; }
 }
 
 remove_remote_console()
 {
-    if ! remote_console_installed && [ ! -d "$REMOTE_BACKUP" ]; then echo "Remote Console modifications are not installed."; return 0; fi
+    if ! remote_console_installed && [ ! -f "$REMOTE_UPPER_MANIFEST" ] && [ ! -d "$REMOTE_BACKUP" ]; then echo "Remote Console modifications are not installed."; return 0; fi
     if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then
         echo "ERROR: Remote Console overlay is not active; refusing to restore through an unverified path."; return 1
     fi
@@ -1631,8 +1767,8 @@ remove_remote_console()
         echo "ERROR: Remote Console target is missing or is a symlink: $REMOTE_TARGET"
         return 1
     fi
-    if ! remote_console_restore_original; then echo "ERROR: Original Remote Console package could not be restored."; return 1; fi
-    echo "Original Remote Console files restored in-place."
+    if ! remote_console_restore_original; then echo "ERROR: Remote Console overlay cleanup failed; recovery data has been retained."; return 1; fi
+    echo "Remote Console overlay files removed; underlying Venus OS files are visible again."
     if [ -e /service/vrmlogger ]; then svc -t /service/vrmlogger
     else echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."; fi
 }
