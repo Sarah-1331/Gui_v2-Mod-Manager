@@ -72,6 +72,7 @@ NEED_SYSTEMCALC_RESTART=0
 # ============================================================
 
 ICON_DIR="/data/custom-icons"
+ICON_BACKUP_DIR="/data/gui-v2-mod-manager/sensor-icons-original"
 
 write_svg()
 {
@@ -84,39 +85,50 @@ install_sensor_icons()
 {
     echo "Installing custom status bar icons..."
 
-    mkdir -p "$ICON_DIR"
+    mkdir -p "$ICON_DIR" "$ICON_BACKUP_DIR" || return 1
+    local icon
+    for icon in temp.svg external.svg snowflake.svg water.svg tempB.svg externalB.svg snowflakeB.svg waterB.svg; do
+        if [ -e "$ICON_DIR/$icon" ] && [ ! -e "$ICON_BACKUP_DIR/$icon" ]; then cp -p "$ICON_DIR/$icon" "$ICON_BACKUP_DIR/$icon" || return 1; fi
+    done
 
     # White icons
-    write_svg temp.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>'
+    write_svg temp.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>' || return 1
 
-    write_svg external.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>'
+    write_svg external.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>' || return 1
 
-    write_svg snowflake.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>'
+    write_svg snowflake.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>' || return 1
 
-    write_svg water.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>'
+    write_svg water.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>' || return 1
 
     # Black icons
-    write_svg tempB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>'
+    write_svg tempB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>' || return 1
 
-    write_svg externalB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>'
+    write_svg externalB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>' || return 1
 
-    write_svg snowflakeB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>'
+    write_svg snowflakeB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>' || return 1
 
-    write_svg waterB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>'
+    write_svg waterB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>' || return 1
 
     echo "Custom icons installed."
+    return 0
 }
 
 remove_sensor_icons()
 {
     echo "Removing custom status bar icons..."
 
-    rm -f "$ICON_DIR"/temp*.svg \
-          "$ICON_DIR"/external*.svg \
-          "$ICON_DIR"/snowflake*.svg \
-          "$ICON_DIR"/water*.svg
-
+    local icon failed=0
+    for icon in temp.svg external.svg snowflake.svg water.svg tempB.svg externalB.svg snowflakeB.svg waterB.svg; do
+        if [ -f "$ICON_BACKUP_DIR/$icon" ]; then
+            cp -p "$ICON_BACKUP_DIR/$icon" "$ICON_DIR/$icon" || failed=1
+            [ "$failed" -eq 1 ] || rm -f "$ICON_BACKUP_DIR/$icon"
+        else
+            rm -f "$ICON_DIR/$icon" || failed=1
+        fi
+    done
+    rmdir "$ICON_BACKUP_DIR" 2>/dev/null || true
     rmdir "$ICON_DIR" 2>/dev/null || true
+    return "$failed"
 }
 
 
@@ -156,11 +168,11 @@ for REQUIRED_DIR in "$ORIG_GUI" "$SYSTEMCALC_DIR" "$REMOTE_OVERLAY_DIR"; do
     fi
 done
 
-# Register all three independently managed paths without mounting between
-# registrations. The helper adds an app token to an existing shared parent.
-if ! bash "$OVERLAY_ADD" --no-mount gui-v2-mod-manager "$ORIG_GUI"; then echo "ERROR: Could not register local GUI overlay."; exit 1; fi
-if ! bash "$OVERLAY_ADD" --no-mount gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"; then echo "ERROR: Could not register systemcalc overlay."; exit 1; fi
-if ! bash "$OVERLAY_ADD" --no-mount "$REMOTE_OVERLAY_APP" "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Could not register Remote Console overlay."; exit 1; fi
+# The current overlay-fs helper ignores --no-mount and may mount immediately.
+# Run the helper normally, then explicitly enable and verify all three paths.
+if ! bash "$OVERLAY_ADD" gui-v2-mod-manager "$ORIG_GUI"; then echo "ERROR: Could not register local GUI overlay."; exit 1; fi
+if ! bash "$OVERLAY_ADD" gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"; then echo "ERROR: Could not register systemcalc overlay."; exit 1; fi
+if ! bash "$OVERLAY_ADD" "$REMOTE_OVERLAY_APP" "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Could not register Remote Console overlay."; exit 1; fi
 
 echo "Enabling overlay-fs..."
 if ! bash "$OVERLAY_ENABLE"; then echo "ERROR: overlay-fs enable script reported failure."; exit 1; fi
@@ -1186,29 +1198,41 @@ remove_overlay_registrations()
     if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then GUI_SERVICE="/service/gui-v2"
     elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then GUI_SERVICE="/service/start-gui"; fi
     GUI_STOPPED=0; SYSTEMCALC_STOPPED=0
+    REG_REMOVE_FAILED=0
 
     if grep -Eq '(^|[[:space:],])gui-v2-mod-manager([,[:space:]]|$)' "$OVERLAY_CONF"; then
         if [ -n "$GUI_SERVICE" ]; then svc -d "$GUI_SERVICE"; GUI_STOPPED=1; sleep 3
         else echo "WARNING: GUI service not found; cannot stop before unmount."; fi
-        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager; then echo "WARNING: Local GUI registration removal failed."; fi
+        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager; then echo "WARNING: Local GUI registration removal failed."; REG_REMOVE_FAILED=1; fi
     else echo "Local GUI overlay registration is already absent."; fi
 
     if grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF"; then
         if [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; then
             svc -d /service/dbus-systemcalc-py; SYSTEMCALC_STOPPED=1
         else echo "WARNING: systemcalc service not found; cannot stop before unmount."; fi
-        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager-systemcalc; then echo "WARNING: systemcalc registration removal failed."; fi
+        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager-systemcalc; then echo "WARNING: systemcalc registration removal failed."; REG_REMOVE_FAILED=1; fi
     else echo "Systemcalc overlay registration is already absent."; fi
 
     if grep -qF "$REMOTE_OVERLAY_APP" "$OVERLAY_CONF"; then
         if [ -e /service/vrmlogger ] || [ -L /service/vrmlogger ]; then svc -d /service/vrmlogger; fi
-        if ! bash "$OVERLAY_REMOVE" "$REMOTE_OVERLAY_APP"; then echo "WARNING: Remote Console registration removal failed."; fi
+        if ! bash "$OVERLAY_REMOVE" "$REMOTE_OVERLAY_APP"; then echo "WARNING: Remote Console registration removal failed."; REG_REMOVE_FAILED=1; fi
         if [ -e /service/vrmlogger ] || [ -L /service/vrmlogger ]; then svc -u /service/vrmlogger; fi
     else echo "Remote Console overlay registration is already absent."; fi
 
+    if grep -Eq "gui-v2-mod-manager|gui-v2-mod-manager-systemcalc|gui-v2-mod-manager-remote-console" "$OVERLAY_CONF"; then
+        echo "ERROR: One or more Mod Manager overlay registrations remain."
+        REG_REMOVE_FAILED=1
+    fi
+    if [ "$REG_REMOVE_FAILED" -ne 0 ]; then
+        echo "ERROR: Registration cleanup is incomplete; shared overlay-fs will not be uninstalled."
+        if [ "$GUI_STOPPED" = "1" ]; then svc -u "$GUI_SERVICE"; fi
+        if [ "$SYSTEMCALC_STOPPED" = "1" ]; then svc -u /service/dbus-systemcalc-py; fi
+        return 1
+    fi
+
     echo
     echo "GUI MOD REMOVAL COMPLETE"
-    echo "Only this Mod Manager's three registrations have been requested for removal."
+    echo "Only this Mod Manager's three registrations have been removed."
     OTHER_APPS="$(awk '
         /^\// && NF >= 2 {
             count = split($2, names, ",")
