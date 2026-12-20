@@ -1660,7 +1660,7 @@ fi
 echo "   - Smaller Solar Widget"
 echo "   - AC Input / Output Enhancements"
 echo "   - Live Sensor Status Bar"
-echo "   - Remote Console Mods"
+echo "   - Remote Console versions of these enhancements"
 
 echo
 echo "--------------------------------------"
