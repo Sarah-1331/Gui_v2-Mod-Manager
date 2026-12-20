@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.20
+# Version 1.21
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.20"
+MOD_VERSION="1.21"
 
 # ============================================================
 # Terminal colours
@@ -1419,6 +1419,7 @@ install_remote_console()
 {
     local version url checksum archive package_details filename required_file channel_choice
     version="$(remote_console_version)" || { echo "Remote Console package not changed: unsupported Venus OS version."; return 1; }
+    if remote_console_installed; then echo "Remote Console Mod is already installed ($(remote_console_channel))."; return 0; fi
     echo
     echo "Choose the Remote Console Mod channel:"
     echo "  1) Stable - Stock Victron GUI-v2 (main)"
@@ -1440,7 +1441,6 @@ install_remote_console()
     esac
     REMOTE_MANIFEST_ROOT="https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/$REMOTE_CHANNEL_BRANCH"
     echo "Selected: $REMOTE_CHANNEL_NAME"
-    if remote_console_installed; then echo "Remote Console modifications are already installed."; return 0; fi
     if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Remote Console overlay is not active; refusing to write."; return 1; fi
     if [ ! -d "$REMOTE_TARGET" ] || [ -L "$REMOTE_TARGET" ]; then
         echo "ERROR: Remote Console target is missing or is a symlink: $REMOTE_TARGET"
