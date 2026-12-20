@@ -136,6 +136,7 @@ remove_sensor_icons()
 # Mandatory overlay-fs installation and verification
 REMOTE_OVERLAY_DIR="/var/www/venus"
 REMOTE_OVERLAY_APP="gui-v2-mod-manager-remote-console"
+REMOTE_MERGED_DIR="/data/apps/overlay-fs/data/venus/merged"
 GUI_ROOT="$ORIG_GUI"
 
 # There is deliberately no direct-write fallback.
@@ -1301,6 +1302,7 @@ REMOTE_TARGET="/var/www/venus/gui-v2"
 REMOTE_STATE="/data/gui-v2-mod-manager/remote-console"
 REMOTE_BACKUP="$REMOTE_STATE/original" # Legacy-install recovery only
 REMOTE_UPPER_ROOT="/data/apps/overlay-fs/data/venus/upper"
+REMOTE_MERGED_DIR="/data/apps/overlay-fs/data/venus/merged"
 REMOTE_UPPER_BACKUP="$REMOTE_STATE/upper-original"
 REMOTE_UPPER_MANIFEST="$REMOTE_STATE/upper-state.json"
 REMOTE_STAGE="$REMOTE_STATE/stage"
@@ -1624,6 +1626,24 @@ remote_console_restore_original()
     # Version 1.23+ installs own only the overlay upper-layer entries they
     # create or replace. Remove/restore those entries without touching lowerdir.
     if [ -f "$REMOTE_UPPER_MANIFEST" ]; then
+        # OverlayFS upperdirs must not be edited while mounted. Unmount only
+        # this shared /var/www/venus overlay pair; leave its config entry and
+        # every other overlay mount/registration intact.
+        if ! mountpoint -q "$REMOTE_OVERLAY_DIR" || ! mountpoint -q "$REMOTE_MERGED_DIR"; then
+            echo "ERROR: Expected Remote Console overlay mounts are not both active; refusing upper-layer cleanup."
+            return 1
+        fi
+        if ! umount "$REMOTE_OVERLAY_DIR"; then
+            echo "ERROR: Could not unmount the /var/www/venus bind overlay; no files changed."
+            return 1
+        fi
+        if ! umount "$REMOTE_MERGED_DIR"; then
+            echo "ERROR: Could not unmount the Remote Console merged overlay; attempting to restore its bind mount."
+            bash "$OVERLAY_ENABLE" || echo "WARNING: overlay-fs remount failed; reboot may be required."
+            return 1
+        fi
+
+        local overlay_cleanup_status=0
         if ! python3 - "$REMOTE_UPPER_ROOT" "$REMOTE_UPPER_BACKUP" "$REMOTE_UPPER_MANIFEST" "${1:-safe}" <<'PY'
 import hashlib, json, os, pathlib, shutil, sys
 upper, backup, manifest = map(pathlib.Path, sys.argv[1:4])
@@ -1702,6 +1722,21 @@ except Exception as exc:
     sys.exit(1)
 PY
         then
+            overlay_cleanup_status=1
+        fi
+
+        # Rebuild the configured overlays (including other apps' registrations)
+        # before returning, even when cleanup detected a conflict.
+        if ! bash "$OVERLAY_ENABLE"; then
+            echo "ERROR: Could not re-enable overlay-fs after Remote Console cleanup."
+            echo "Recovery data retained at $REMOTE_STATE; reboot may be required."
+            return 1
+        fi
+        if ! mountpoint -q "$REMOTE_OVERLAY_DIR" || ! mountpoint -q "$REMOTE_MERGED_DIR"; then
+            echo "ERROR: Remote Console overlay did not remount correctly; recovery data retained."
+            return 1
+        fi
+        if [ "$overlay_cleanup_status" -ne 0 ]; then
             echo "ERROR: Overlay cleanup was incomplete; state and backups retained."
             return 1
         fi
