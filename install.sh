@@ -1552,16 +1552,17 @@ stage, upper, backup, output = map(pathlib.Path, sys.argv[1:5])
 try:
     entries = {}
     paths = set()
+    paths.add(pathlib.PurePosixPath("gui-v2"))
     for item in stage.rglob("*"):
         if item.is_symlink():
             raise ValueError(f"unexpected staged symlink: {item.relative_to(stage)}")
-        rel = item.relative_to(stage)
+        rel = pathlib.PurePosixPath("gui-v2") / item.relative_to(stage)
         paths.add(rel)
         for parent in rel.parents:
             if str(parent) != ".":
                 paths.add(parent)
     for rel in sorted(paths, key=lambda p: (len(p.parts), p.as_posix())):
-        staged = stage / rel
+        staged = stage.joinpath(*rel.parts[1:])
         current = upper / rel
         probe = upper
         for part in rel.parts[:-1]:
@@ -1585,7 +1586,7 @@ try:
             st = current.stat()
             shutil.copy2(current, saved)
             try: os.chown(saved, st.st_uid, st.st_gid)
-            except PermissionError: pass
+            except OSError: pass
         else:
             raise ValueError(f"unsupported upper-layer object: {rel}")
         item = {"before": before}
@@ -1748,7 +1749,6 @@ PY
     fi
     if ! cp -a "$REMOTE_BACKUP/." "$REMOTE_TARGET/"; then echo "ERROR: Restore failed; backup preserved."; return 1; fi
     rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE" "$REMOTE_ADDED_MANIFEST" "$REMOTE_STATE"
-    return 0
     return 0
 }
 
