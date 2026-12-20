@@ -1377,7 +1377,10 @@ install_remote_console()
     version="$(remote_console_version)" || { echo "Remote Console package not changed: unsupported Venus OS version."; return 1; }
     if remote_console_installed; then echo "Remote Console modifications are already installed."; return 0; fi
     if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Remote Console overlay is not active; refusing to write."; return 1; fi
-    if [ ! -d "$REMOTE_TARGET" ]; then echo "ERROR: Remote Console directory not found: $REMOTE_TARGET"; return 1; fi
+    if [ ! -d "$REMOTE_TARGET" ] || [ -L "$REMOTE_TARGET" ]; then
+        echo "ERROR: Remote Console target is missing or is a symlink: $REMOTE_TARGET"
+        return 1
+    fi
     if [ -e "$REMOTE_BACKUP" ]; then echo "ERROR: Previous Remote Console backup exists; refusing to overwrite."; return 1; fi
     for command_name in wget sha256sum tar gzip python3 sed head cp; do
         command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: Required command $command_name unavailable."; return 1; }
@@ -1510,6 +1513,10 @@ remove_remote_console()
     if ! remote_console_installed; then echo "Remote Console modifications are not marked as installed."; return 0; fi
     if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then
         echo "ERROR: Remote Console overlay is not active; refusing to restore through an unverified path."; return 1
+    fi
+    if [ ! -d "$REMOTE_TARGET" ] || [ -L "$REMOTE_TARGET" ]; then
+        echo "ERROR: Remote Console target is missing or is a symlink: $REMOTE_TARGET"
+        return 1
     fi
     if ! remote_console_restore_original; then echo "ERROR: Original Remote Console package could not be restored."; return 1; fi
     echo "Original Remote Console files restored in-place."
