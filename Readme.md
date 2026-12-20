@@ -6,7 +6,7 @@ The Mod Manager allows you to install, remove and manage custom GUI enhancements
 
 It automatically:
 
-* Detects Overlay-FS installations
+* Requires overlay-fs, installs it automatically when missing and verifies active mounts
 * Creates timestamped backups
 * Installs only the selected modifications
 * Manages the local GUI enhancements and Remote Console Mods together as one bundle
