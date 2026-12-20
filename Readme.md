@@ -9,8 +9,8 @@ It automatically:
 * Detects Overlay-FS installations
 * Creates timestamped backups
 * Installs only the selected modifications
-* Manages the three local GUI enhancements as one bundle
-* Keeps Battery Time Estimator and Remote Console as separate options
+* Manages the local GUI enhancements and Remote Console Mods together as one bundle
+* Keeps Battery Time Estimator (TTG) as an independent option
 * Provides Install All and Remove All for every Mod Manager modification
 * Restarts the GUI automatically when required
 
@@ -221,24 +221,27 @@ The installer detects the installed state of each module and presents the follow
 Installed Mods:
 
 1) Battery Time Estimator (TTG)  ✅ Installed
-2) GUI Enhancements              ⚠ Partially Installed (2/4)
-3) Remote Console Mods           ❌ Not Installed
+2) GUI Enhancements              ⚠ Partially Installed (2/5)
+   - Smaller Solar Widget
+   - AC Input / Output Enhancements
+   - Live Sensor Status Bar
+   - Remote Console Mods
 
 --------------------------------------
-4) Install All
-5) Remove All
-6) Exit
+3) Install All
+4) Remove All
+5) Exit
 ```
 
 ## Menu options
 
 - **Battery Time Estimator (TTG)** — installs or removes TTG independently.
-- **GUI Enhancements** — installs or removes the local GUI bundle:
+- **GUI Enhancements** — installs or removes the complete GUI bundle, including:
   - Smaller Solar Widget
   - AC Input / Output Enhancements (AC Input and AC Loads widgets)
   - Live Sensor Status Bar
-- **Remote Console Mods** — installs or removes the separate Remote Console package.
-- **Install All** — installs TTG, all supported local GUI enhancements and the Remote Console package. Already-installed components are skipped.
+  - Remote Console Mods (the matching prebuilt Remote Console package)
+- **Install All** — installs TTG and the complete GUI Enhancements bundle. Already-installed components are skipped.
 - **Remove All** — restores TTG, all local GUI enhancements and the original Remote Console package.
 
 The installer continues to run its existing compatibility, file, permission, backup and package-checksum validations. Unsupported Venus OS versions are not modified by the Remote Console installer.
@@ -277,7 +280,7 @@ Your original GUI files are never modified without first creating a backup.
 
 # 🔄 Removing Mods
 
-Battery Time Estimator (TTG) and Remote Console Mods can be removed independently. The three local GUI enhancements are managed together through **GUI Enhancements**.
+Battery Time Estimator (TTG) remains independent. The **GUI Enhancements** option manages the three local GUI enhancements and Remote Console Mods together. If any part of that bundle is installed, selecting the option removes the installed parts; if none are installed, it runs the installation checks and installs the supported parts.
 
 Removing modifications will:
 
