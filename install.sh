@@ -1484,7 +1484,7 @@ try:
     for value, expected in sorted(data.get("files", {}).items(), reverse=True):
         path = safe(value)
         if path.is_symlink():
-            path.unlink()
+            continue
         elif path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected:
             path.unlink()
     for value in sorted(data.get("directories", []), key=lambda x: x.count("/"), reverse=True):
