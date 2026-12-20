@@ -1300,7 +1300,7 @@ remove_overlay_registrations()
 REMOTE_TARGET="/var/www/venus/gui-v2"
 REMOTE_STATE="/data/gui-v2-mod-manager/remote-console"
 REMOTE_BACKUP="$REMOTE_STATE/original" # Legacy-install recovery only
-REMOTE_UPPER_ROOT="/data/apps/overlay-fs/data/venus/upper/gui-v2"
+REMOTE_UPPER_ROOT="/data/apps/overlay-fs/data/venus/upper"
 REMOTE_UPPER_BACKUP="$REMOTE_STATE/upper-original"
 REMOTE_UPPER_MANIFEST="$REMOTE_STATE/upper-state.json"
 REMOTE_STAGE="$REMOTE_STATE/stage"
