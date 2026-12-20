@@ -1431,8 +1431,8 @@ remote_console_version()
         [ -r "$version_file" ] || continue
         version="$(cat "$version_file" 2>/dev/null)"
         case "$version" in
-            *3.85*) echo "3.85"; return 0 ;;
-            *3.86*) echo "3.86"; return 0 ;;
+            *3.85*) printf '%s\n' "3.85"; return 0 ;;
+            *3.86*) printf '%s\n' "3.86"; return 0 ;;
         esac
     done
     return 1
