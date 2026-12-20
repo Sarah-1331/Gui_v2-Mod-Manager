@@ -1633,6 +1633,10 @@ remote_console_restore_original()
             echo "ERROR: Expected Remote Console overlay mounts are not both active; refusing upper-layer cleanup."
             return 1
         fi
+        if [ ! -d "$REMOTE_UPPER_ROOT" ] || [ -L "$REMOTE_UPPER_ROOT" ]; then
+            echo "ERROR: Overlay upper directory is missing or unsafe; refusing cleanup."
+            return 1
+        fi
         if ! umount "$REMOTE_OVERLAY_DIR"; then
             echo "ERROR: Could not unmount the /var/www/venus bind overlay; no files changed."
             return 1
