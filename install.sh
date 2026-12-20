@@ -1200,8 +1200,8 @@ echo "Removing AC Widget Enhancements"
 
 
 local failed=0
-if ac_input_installed; then restore_file "$ACINPUT" "ac" || failed=1; fi
-if ac_loads_installed; then restore_file "$ACLOADS" "ac" || failed=1; fi
+if ac_input_backup_exists; then restore_file "$ACINPUT" "ac" || failed=1; fi
+if ac_loads_backup_exists; then restore_file "$ACLOADS" "ac" || failed=1; fi
 [ "$failed" -eq 0 ] || { echo "ERROR: One or more AC widgets could not be restored."; return 1; }
 return 0
 }
@@ -1705,7 +1705,7 @@ case "$OPTION" in
 ;;
 
 2)
-    if [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ]; then
+    if [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ] || sensors_backup_exists || ac_input_backup_exists || ac_loads_backup_exists || solar_backup_exists || [ -d "$REMOTE_BACKUP" ]; then
         echo
         echo "Removing installed GUI Enhancements..."
         if sensors_installed; then remove_sensors; fi
