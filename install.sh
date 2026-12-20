@@ -1467,16 +1467,20 @@ install_remote_console()
         return 1
     fi
 
-    if [ "$version" = "3.85" ]; then
-        url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-516bdc7e0aefe22abec22ef8b47b206e9d2ef85c/remote-console-gui-v2-ac-widgets-ttyS4-v385.tar.gz"
-        checksum="3cc6fd65468a7c89c12c033cabd6eb7ab150b93b73dffd2692cf4354f2315777"
-    elif [ "$version" = "3.86" ]; then
-        url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-v386-a3675adffb6c24917d743364a5fd631256b26d87/remote-console-gui-v2-ac-widgets-ttyS4-v386.tar.gz"
-        checksum="a98c1bcc8ed595411948327fd75fa4f40417b5a286a47fd97ca83f2a8dac1b56"
-    else
-        echo "ERROR: No Remote Console package is configured for Venus OS $version."
-        return 1
-    fi
+    case "$version" in
+        *3.85*)
+            url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-516bdc7e0aefe22abec22ef8b47b206e9d2ef85c/remote-console-gui-v2-ac-widgets-ttyS4-v385.tar.gz"
+            checksum="3cc6fd65468a7c89c12c033cabd6eb7ab150b93b73dffd2692cf4354f2315777"
+            ;;
+        *3.86*)
+            url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-v386-a3675adffb6c24917d743364a5fd631256b26d87/remote-console-gui-v2-ac-widgets-ttyS4-v386.tar.gz"
+            checksum="a98c1bcc8ed595411948327fd75fa4f40417b5a286a47fd97ca83f2a8dac1b56"
+            ;;
+        *)
+            echo "ERROR: No Remote Console package is configured for Venus OS $version."
+            return 1
+            ;;
+    esac
 
     if [ -z "$url" ] || [ -z "$checksum" ]; then
         echo "ERROR: Remote Console package selection failed for Venus OS $version."
