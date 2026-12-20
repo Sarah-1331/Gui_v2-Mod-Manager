@@ -226,22 +226,15 @@ echo "✅ GUI files located"
 
 backup_file()
 {
-    FILE="$1"
-    NAME="$2"
-
-    if [ -f "$FILE" ]; then
-
-        BACKUP="$FILE.bak-$NAME-$(date +%Y%m%d-%H%M%S)"
-
-        cp "$FILE" "$BACKUP"
-
-        echo "Backup:"
-        echo "$BACKUP"
-
-    else
-        echo "⚠ File not found:"
-        echo "$FILE"
+    local file="$1" name="$2" stamp
+    [ -f "$file" ] && [ -r "$file" ] || { echo "ERROR: Backup source is missing or unreadable: $file"; return 1; }
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    BACKUP="$file.bak-$name-$stamp"
+    if [ -e "$BACKUP" ] || ! cp -p "$file" "$BACKUP" || ! cmp -s "$file" "$BACKUP"; then
+        rm -f "$BACKUP"; echo "ERROR: Could not create and verify backup for $file"; return 1
     fi
+    echo "Backup created: $BACKUP"
+    return 0
 }
 
 
@@ -251,31 +244,14 @@ backup_file()
 
 restore_file()
 {
-    FILE="$1"
-    NAME="$2"
-
-    BACKUP=$(ls -t "$FILE.bak-$NAME-"* 2>/dev/null | head -n1 || true)
-
-    if [ -f "$BACKUP" ]; then
-
-        cp "$BACKUP" "$FILE"
-
-        echo "Restored:"
-        echo "$FILE"
-
-        echo "Removing backup:"
-        echo "$BACKUP"
-
-        rm -f "$BACKUP"
-
-        NEED_RESTART=1
-
-    else
-
-        echo "⚠ No backup found for:"
-        echo "$FILE"
-
-    fi
+    local file="$1" name="$2" backup
+    backup="$(ls -t "$file.bak-$name-"* 2>/dev/null | head -n 1)"
+    if [ -z "$backup" ] || [ ! -f "$backup" ]; then echo "ERROR: No verified backup found for $file"; return 1; fi
+    if ! cp -p "$backup" "$file" || ! cmp -s "$backup" "$file"; then echo "ERROR: Restore failed; backup retained at $backup"; return 1; fi
+    if ! rm -f "$backup"; then echo "ERROR: Restored $file but could not remove backup $backup"; return 1; fi
+    echo "Restored: $file"
+    NEED_RESTART=1
+    return 0
 }
 
 
@@ -740,9 +716,9 @@ install_battery()
     echo "Installing Battery Time Estimator..."
     echo
 
-    backup_file "$SYSTEMCALC" "ttg"
+    if ! backup_file "$SYSTEMCALC" "ttg"; then return 1; fi
 
-    python3 - "$SYSTEMCALC" <<'PY'
+    if ! python3 - "$SYSTEMCALC" <<'PY'
 import sys
 
 file = sys.argv[1]
@@ -786,8 +762,16 @@ with open(file, "w") as f:
 print("✅ Battery Time Estimator code installed")
 PY
 
-    python3 -c "compile(open('$SYSTEMCALC').read(), '$SYSTEMCALC', 'exec')"
-
+    then
+        echo "ERROR: Battery patch failed; restoring original."
+        restore_file "$SYSTEMCALC" "ttg" || echo "ERROR: Manual recovery required; backup retained."
+        return 1
+    fi
+    if ! python3 -c "compile(open('$SYSTEMCALC').read(), '$SYSTEMCALC', 'exec')"; then
+        echo "ERROR: Systemcalc syntax validation failed; restoring original."
+        restore_file "$SYSTEMCALC" "ttg" || echo "ERROR: Manual recovery required; backup retained."
+        return 1
+    fi
     echo "✅ Systemcalc syntax OK"
 
     NEED_SYSTEMCALC_RESTART=1
@@ -800,9 +784,9 @@ remove_battery()
     echo "Removing Battery Time Estimator..."
     echo
 
-    restore_file "$SYSTEMCALC" "ttg"
-
+    if ! restore_file "$SYSTEMCALC" "ttg"; then return 1; fi
     NEED_SYSTEMCALC_RESTART=1
+    return 0
 }
 
 # ============================================================
@@ -824,11 +808,13 @@ install_sensors()
 
     echo "Installing Live Sensor Status Bar"
 
-    backup_file "$STATUSBAR_LANDSCAPE" "sensors"
-
-    install_sensor_icons
-
-    python3 - "$STATUSBAR_LANDSCAPE" <<'PY'
+    if ! backup_file "$STATUSBAR_LANDSCAPE" "sensors"; then return 1; fi
+    if ! install_sensor_icons; then
+        echo "ERROR: Sensor icon installation failed; restoring status bar backup."
+        restore_file "$STATUSBAR_LANDSCAPE" "sensors"
+        return 1
+    fi
+    if ! python3 - "$STATUSBAR_LANDSCAPE" <<'PY'
 import sys
 
 file = sys.argv[1]
@@ -848,8 +834,8 @@ marker = '''\tLabel {
 \t\tid: connectivityRow
 '''
 
-if marker not in data:
-    print("❌ Could not find StatusBar_Landscape insertion point")
+if data.count(marker) != 1:
+    print(f"❌ Expected exactly one StatusBar_Landscape insertion point; found {data.count(marker)}")
     sys.exit(1)
 
 custom = r'''	Label {
@@ -1009,9 +995,15 @@ with open(file, "w") as f:
 print("✅ Sensor mod inserted into StatusBar_Landscape.qml")
 PY
 
+    then
+        echo "ERROR: Sensor QML patch failed; rolling back."
+        restore_file "$STATUSBAR_LANDSCAPE" "sensors"
+        remove_sensor_icons
+        return 1
+    fi
     NEED_RESTART=1
-
     echo "Sensors installed"
+    return 0
 }
 
 
@@ -1022,10 +1014,9 @@ remove_sensors()
 
 echo "Removing Live Sensor Status Bar"
 
-restore_file "$STATUSBAR_LANDSCAPE" "sensors"
-
-remove_sensor_icons
-
+if ! restore_file "$STATUSBAR_LANDSCAPE" "sensors"; then return 1; fi
+if ! remove_sensor_icons; then return 1; fi
+return 0
 }
 # ============================================================
 # AC Widget Enhancements
@@ -1053,16 +1044,13 @@ if ac_input_installed; then
 else
 
     if [ "$PREFLIGHT_AC_INPUT" = "1" ]; then
-    backup_file "$ACINPUT" "ac"
-
-    ac_widget_transform "$ACINPUT" apply input "$VEbus_SERVICE"
-
-    if [ "$?" -eq 0 ]; then
+    if ! backup_file "$ACINPUT" "ac"; then return 1; fi
+    if ac_widget_transform "$ACINPUT" apply input "$VEbus_SERVICE"; then
         echo "AC Input installed"
         NEED_RESTART=1
     else
-        echo "FAILED: AC Input was not installed. Removing the unused backup."
-        rm -f "$BACKUP"
+        echo "FAILED: AC Input was not installed; restoring original."
+        restore_file "$ACINPUT" "ac" || echo "ERROR: AC Input backup retained for manual recovery."
     fi
     else
         echo "AC Input Widget skipped by pre-flight; no backup or changes made."
@@ -1081,16 +1069,13 @@ if ac_loads_installed; then
 else
 
     if [ "$PREFLIGHT_AC_LOADS" = "1" ]; then
-    backup_file "$ACLOADS" "ac"
-
-    ac_widget_transform "$ACLOADS" apply loads "$VEbus_SERVICE"
-
-    if [ "$?" -eq 0 ]; then
+    if ! backup_file "$ACLOADS" "ac"; then return 1; fi
+    if ac_widget_transform "$ACLOADS" apply loads "$VEbus_SERVICE"; then
         NEED_RESTART=1
         echo "AC Loads installed"
     else
-        echo "FAILED: AC Loads was not installed. Removing the unused backup."
-        rm -f "$BACKUP"
+        echo "FAILED: AC Loads was not installed; restoring original."
+        restore_file "$ACLOADS" "ac" || echo "ERROR: AC Loads backup retained for manual recovery."
     fi
     else
         echo "AC Loads Widget skipped by pre-flight; no backup or changes made."
@@ -1118,9 +1103,8 @@ install_solar()
     echo "Installing Solar Widget Size mod..."
     echo
 
-    backup_file "$SOLAR" "solar"
-
-    python3 - "$SOLAR" <<'PY'
+    if ! backup_file "$SOLAR" "solar"; then return 1; fi
+    if ! python3 - "$SOLAR" <<'PY'
 import sys
 
 file = sys.argv[1]
@@ -1149,9 +1133,14 @@ with open(file, "w") as f:
 print("✅ Solar Widget Size modified")
 PY
 
+    then
+        echo "ERROR: Solar patch failed; restoring original."
+        restore_file "$SOLAR" "solar"
+        return 1
+    fi
     NEED_RESTART=1
-
     echo "Solar Widget Size installed"
+    return 0
 }
 
 
@@ -1176,11 +1165,11 @@ remove_ac()
 echo "Removing AC Widget Enhancements"
 
 
-restore_file "$ACINPUT" "ac"
-
-restore_file "$ACLOADS" "ac"
-
-
+local failed=0
+if ac_input_installed; then restore_file "$ACINPUT" "ac" || failed=1; fi
+if ac_loads_installed; then restore_file "$ACLOADS" "ac" || failed=1; fi
+[ "$failed" -eq 0 ] || { echo "ERROR: One or more AC widgets could not be restored."; return 1; }
+return 0
 }
 # ============================================================
 # Remove this mod's overlay-fs registrations
@@ -1628,7 +1617,9 @@ case "$OPTION" in
     if battery_installed; then
         remove_battery
     else
-        install_battery
+        preflight_all
+        if [ "$PREFLIGHT_BATTERY" = "1" ]; then install_battery
+        else echo "ERROR: Battery Time Estimator failed pre-flight; no files changed."; fi
     fi
 ;;
 
@@ -1685,16 +1676,17 @@ case "$OPTION" in
     echo
     echo "Removing all Mod Manager modifications..."
     echo
-
-    if battery_installed; then remove_battery; else echo "Battery Time Estimator not installed - skipping"; fi
-    if sensors_installed; then remove_sensors; else echo "Live Sensor Status Bar not installed - skipping"; fi
-    if ac_input_installed || ac_loads_installed; then remove_ac; else echo "AC Widget Enhancements not installed - skipping"; fi
-    if solar_installed; then remove_solar; else echo "Smaller Solar Widget not installed - skipping"; fi
-    if remote_console_installed; then remove_remote_console; else echo "Remote Console Mods not installed - skipping"; fi
-
-    # Keep the existing overlay-fs registration removal and full-uninstall
-    # warning/confirmation sequence unchanged.
-    remove_overlay_registrations
+    REMOVE_FAILED=0
+    if battery_installed; then remove_battery || REMOVE_FAILED=1; else echo "Battery Time Estimator not installed - skipping"; fi
+    if sensors_installed; then remove_sensors || REMOVE_FAILED=1; else echo "Live Sensor Status Bar not installed - skipping"; fi
+    if ac_input_installed || ac_loads_installed; then remove_ac || REMOVE_FAILED=1; else echo "AC Widget Enhancements not installed - skipping"; fi
+    if solar_installed; then remove_solar || REMOVE_FAILED=1; else echo "Smaller Solar Widget not installed - skipping"; fi
+    if remote_console_installed; then remove_remote_console || REMOVE_FAILED=1; else echo "Remote Console Mods not installed - skipping"; fi
+    if [ "$REMOVE_FAILED" -ne 0 ]; then
+        echo "ERROR: A component could not be restored; overlay registrations are retained."
+    else
+        remove_overlay_registrations || echo "ERROR: Overlay registration cleanup was incomplete."
+    fi
 ;;
 
 5)
