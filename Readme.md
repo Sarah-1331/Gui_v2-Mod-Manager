@@ -9,7 +9,9 @@ It automatically:
 * Detects Overlay-FS installations
 * Creates timestamped backups
 * Installs only the selected modifications
-* Allows each modification to be removed independently
+* Manages the three local GUI enhancements as one bundle
+* Keeps Battery Time Estimator and Remote Console as separate options
+* Provides Install All and Remove All for every Mod Manager modification
 * Restarts the GUI automatically when required
 
 ---
@@ -213,41 +215,42 @@ chmod +x /data/gui-mod-manager.sh
 
 # 📋 Installer Menu
 
-The installer automatically detects installed modules.
-
-Example:
+The installer detects the installed state of each module and presents the following menu:
 
 ```text
-======================================
- Venus OS GUI v2 Mod Manager
- Version 1.2
-======================================
-
 Installed Mods:
 
-1) Battery Time Estimator        ✅ Installed
-2) Live Sensor Status Bar        ❌ Not Installed
-3) AC Widget Enhancements        ✅ Installed
-4) Smaller Solar Widget          ❌ Not Installed
+1) Battery Time Estimator (TTG)  ✅ Installed
+2) GUI Enhancements              ⚠ Partially Installed (2/4)
+3) Remote Console Mods           ❌ Not Installed
 
 --------------------------------------
-5) Install All
-6) Remove All
-7) Exit
+4) Install All
+5) Remove All
+6) Exit
 ```
 
-Selecting an installed module removes it.
+## Menu options
 
-Selecting a missing module installs it.
+- **Battery Time Estimator (TTG)** — installs or removes TTG independently.
+- **GUI Enhancements** — installs or removes the local GUI bundle:
+  - Smaller Solar Widget
+  - AC Input / Output Enhancements (AC Input and AC Loads widgets)
+  - Live Sensor Status Bar
+- **Remote Console Mods** — installs or removes the separate Remote Console package.
+- **Install All** — installs TTG, all supported local GUI enhancements and the Remote Console package. Already-installed components are skipped.
+- **Remove All** — restores TTG, all local GUI enhancements and the original Remote Console package.
 
-**Install All** installs only modules that are not already installed.
+The installer continues to run its existing compatibility, file, permission, backup and package-checksum validations. Unsupported Venus OS versions are not modified by the Remote Console installer.
 
-**Remove All** removes only modules that are currently installed.
+## Overlay-fs removal safeguards
 
-This allows the Mod Manager to be safely run without unnecessarily reinstalling or removing existing modifications.
+Remove All also removes this Mod Manager's own overlay-fs registrations after restoring the modifications. It does **not** silently uninstall a shared overlay-fs installation.
+
+The existing warning lists other applications using overlay-fs and asks for a separate confirmation before a full overlay-fs uninstall. If that confirmation is declined, the shared overlay-fs installation and its data are preserved.
 
 ---
-
+ 
 # 💾 Automatic Backup System
 
 Before any modification is applied, a timestamped backup is created.
