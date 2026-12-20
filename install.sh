@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.17
+# Version 1.18
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.17"
+MOD_VERSION="1.18"
 
 # ============================================================
 # Terminal colours
@@ -1565,7 +1565,6 @@ install_remote_console()
 
     rm -rf "$old_target"
     echo "Remote Console modifications for Venus OS $version installed."
-    echo "Local touchscreen GUI and local Mod Manager selections were not changed."
     if [ -e /service/vrmlogger ]; then
         svc -t /service/vrmlogger
     else
@@ -1610,7 +1609,6 @@ remove_remote_console()
 
     rm -rf "$old_target" "$REMOTE_BACKUP" "$REMOTE_STATE"
     echo "Original Remote Console package restored."
-    echo "Local touchscreen GUI and local Mod Manager selections were not changed."
     if [ -e /service/vrmlogger ]; then
         svc -t /service/vrmlogger
     else
@@ -1625,6 +1623,52 @@ toggle_remote_console()
     else
         install_remote_console
     fi
+}
+
+# ============================================================
+# Install All result summary
+# ============================================================
+
+report_install_all_summary()
+{
+    local label check_fn initial preflight state
+
+    report_one_install_result()
+    {
+        label="$1"
+        check_fn="$2"
+        initial="$3"
+        preflight="$4"
+
+        if "$check_fn"; then
+            if [ "$initial" = "1" ]; then
+                state="Already installed"
+            else
+                state="Installed"
+            fi
+        elif [ "$preflight" = "1" ]; then
+            state="FAILED"
+        else
+            state="Skipped / not compatible"
+        fi
+
+        printf "  %-29s %s\\n" "$label" "$state"
+    }
+
+    echo
+    echo "======================================"
+    echo " INSTALL ALL SUMMARY"
+    echo "======================================"
+
+    report_one_install_result "Battery Time Estimator" battery_installed "$INITIAL_BATTERY" "$PREFLIGHT_BATTERY"
+    report_one_install_result "Smaller Solar Widget" solar_installed "$INITIAL_SOLAR" "$PREFLIGHT_SOLAR"
+    report_one_install_result "AC Input Enhancements" ac_input_installed "$INITIAL_AC_INPUT" "$PREFLIGHT_AC_INPUT"
+    report_one_install_result "AC Loads Enhancements" ac_loads_installed "$INITIAL_AC_LOADS" "$PREFLIGHT_AC_LOADS"
+    report_one_install_result "Live Sensor Status Bar" sensors_installed "$INITIAL_SENSORS" "$PREFLIGHT_SENSORS"
+    report_one_install_result "Remote Console Enhancements" remote_console_installed "$INITIAL_REMOTE" "1"
+
+    echo "======================================"
+    echo
 }
 
 # ============================================================
@@ -1704,6 +1748,15 @@ case "$OPTION" in
 ;;
 
 3)
+    # Record the starting state so the final summary distinguishes newly
+    # installed components from components that were already present.
+    INITIAL_BATTERY=0; battery_installed && INITIAL_BATTERY=1
+    INITIAL_SENSORS=0; sensors_installed && INITIAL_SENSORS=1
+    INITIAL_AC_INPUT=0; ac_input_installed && INITIAL_AC_INPUT=1
+    INITIAL_AC_LOADS=0; ac_loads_installed && INITIAL_AC_LOADS=1
+    INITIAL_SOLAR=0; solar_installed && INITIAL_SOLAR=1
+    INITIAL_REMOTE=0; remote_console_installed && INITIAL_REMOTE=1
+
     preflight_all
     echo "Installing all supported mods and packages..."
     if [ "$PREFLIGHT_BATTERY" = "1" ]; then install_battery; fi
@@ -1715,9 +1768,9 @@ case "$OPTION" in
     else
         echo "Remote Console Mods already installed - skipping."
     fi
-    echo
-    echo "Install All pass complete."
     report_preflight_skips
+    report_install_all_summary
+    echo "Install All pass complete."
 ;;
 
 4)
