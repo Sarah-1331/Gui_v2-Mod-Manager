@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.18
+# Version 1.19
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.18"
+MOD_VERSION="1.19"
 
 # ============================================================
 # Terminal colours
@@ -1424,18 +1424,101 @@ REMOTE_BACKUP="$REMOTE_STATE/original"
 REMOTE_STAGE="$REMOTE_TARGET.mod-manager-stage"
 REMOTE_MARKER=".gui-v2-mod-manager-remote-console"
 
+REMOTE_MANIFEST_ROOT="https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/main"
+
 remote_console_version()
 {
     local version_file version
     for version_file in /opt/victronenergy/version /etc/venus/version; do
         [ -r "$version_file" ] || continue
-        version="$(cat "$version_file" 2>/dev/null)"
-        case "$version" in
-            *3.85*) printf '%s\n' "3.85"; return 0 ;;
-            *3.86*) printf '%s\n' "3.86"; return 0 ;;
-        esac
+        version="$(sed -n 's/.*\\(3\\.[0-9][0-9]*\\).*/\\1/p' "$version_file" | head -n 1)"
+        if [ -n "$version" ]; then
+            printf '%s\\n' "$version"
+            return 0
+        fi
     done
     return 1
+}
+
+# Read the repository's version index and per-version manifest. The manifest
+# supplies the exact release URL and SHA-256; no firmware versions are
+# hard-coded in Mod Manager.
+remote_console_package_details()
+{
+    local version="$1"
+    local index_file manifest_file manifest_path encoded_path manifest_url details
+
+    index_file="/tmp/gui-v2-remote-console-versions.json"
+    manifest_file="/tmp/gui-v2-remote-console-manifest.json"
+    rm -f "$index_file" "$manifest_file"
+
+    if ! wget -q -O "$index_file" "$REMOTE_MANIFEST_ROOT/versions.json"; then
+        echo "ERROR: Could not retrieve the Remote Console version index." >&2
+        return 1
+    fi
+
+    manifest_path="$(python3 - "$index_file" "$version" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as stream:
+        index = json.load(stream)
+    path = index["versions"].get(sys.argv[2])
+    if not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/"):
+        raise ValueError("No safe manifest path for this Venus OS version")
+    print(path)
+except Exception as exc:
+    print("ERROR: " + str(exc), file=sys.stderr)
+    sys.exit(1)
+PY
+)" || {
+        rm -f "$index_file"
+        echo "ERROR: Venus OS $version is not listed as supported." >&2
+        return 1
+    }
+
+    encoded_path="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe="/"))' "$manifest_path")"
+    manifest_url="$REMOTE_MANIFEST_ROOT/$encoded_path"
+    if ! wget -q -O "$manifest_file" "$manifest_url"; then
+        rm -f "$index_file" "$manifest_file"
+        echo "ERROR: Could not retrieve the Venus OS $version package manifest." >&2
+        return 1
+    fi
+
+    details="$(python3 - "$manifest_file" "$version" <<'PY'
+import json, re, sys, os
+try:
+    with open(sys.argv[1], encoding="utf-8") as stream:
+        manifest = json.load(stream)
+    if manifest.get("product") != "remote-console":
+        raise ValueError("Manifest product is not remote-console")
+    if manifest.get("firmware_version") != sys.argv[2]:
+        raise ValueError("Manifest firmware version does not match the device")
+    if manifest.get("status") != "available":
+        raise ValueError("A package is not currently available for this Venus OS version")
+    package = manifest["package"]
+    url = package["url"]
+    filename = package["filename"]
+    checksum = package["sha256"]
+    prefix = "https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/"
+    if not isinstance(url, str) or not url.startswith(prefix):
+        raise ValueError("Package URL is outside the trusted Remote Console releases")
+    if not isinstance(filename, str) or filename != os.path.basename(filename) or not filename.endswith(".tar.gz"):
+        raise ValueError("Package filename is invalid")
+    if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+        raise ValueError("Package SHA-256 is invalid")
+    print(url + "|" + checksum.lower() + "|" + filename)
+except Exception as exc:
+    print("ERROR: " + str(exc), file=sys.stderr)
+    sys.exit(1)
+PY
+)" || {
+        rm -f "$index_file" "$manifest_file"
+        echo "ERROR: Could not validate the Remote Console package manifest." >&2
+        return 1
+    }
+
+    rm -f "$index_file" "$manifest_file"
+    printf '%s\\n' "$details"
 }
 
 remote_console_installed()
@@ -1467,34 +1550,22 @@ install_remote_console()
         return 1
     fi
 
-    case "$version" in
-        *3.85*)
-            url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-516bdc7e0aefe22abec22ef8b47b206e9d2ef85c/remote-console-gui-v2-ac-widgets-ttyS4-v385.tar.gz"
-            checksum="3cc6fd65468a7c89c12c033cabd6eb7ab150b93b73dffd2692cf4354f2315777"
-            ;;
-        *3.86*)
-            url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-v386-a3675adffb6c24917d743364a5fd631256b26d87/remote-console-gui-v2-ac-widgets-ttyS4-v386.tar.gz"
-            checksum="a98c1bcc8ed595411948327fd75fa4f40417b5a286a47fd97ca83f2a8dac1b56"
-            ;;
-        *)
-            echo "ERROR: No Remote Console package is configured for Venus OS $version."
-            return 1
-            ;;
-    esac
-
-    if [ -z "$url" ] || [ -z "$checksum" ]; then
-        echo "ERROR: Remote Console package selection failed for Venus OS $version."
-        return 1
-    fi
-
-    for command_name in wget sha256sum tar gzip; do
+    for command_name in wget sha256sum tar gzip python3 sed head; do
         if ! command -v "$command_name" >/dev/null 2>&1; then
             echo "ERROR: Required command '$command_name' is unavailable."
             return 1
         fi
     done
 
-    archive="/tmp/remote-console-gui-v2-v$version.tar.gz"
+    local package_details filename
+    package_details="$(remote_console_package_details "$version")" || return 1
+    IFS='|' read -r url checksum filename <<< "$package_details"
+    if [ -z "$url" ] || [ -z "$checksum" ] || [ -z "$filename" ]; then
+        echo "ERROR: Remote Console package selection failed for Venus OS $version."
+        return 1
+    fi
+
+    archive="/tmp/$filename"
     rm -f "$archive"
     rm -rf "$REMOTE_STAGE"
     mkdir -p "$REMOTE_STATE" || return 1
