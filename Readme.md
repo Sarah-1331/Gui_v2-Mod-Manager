@@ -240,7 +240,7 @@ Installed Mods:
   - Smaller Solar Widget
   - AC Input / Output Enhancements (AC Input and AC Loads widgets)
   - Live Sensor Status Bar
-  - Remote Console Mods (the matching prebuilt Remote Console package)
+  - Remote Console versions of these enhancements (the matching prebuilt package)
 - **Install All** — installs TTG and the complete GUI Enhancements bundle. Already-installed components are skipped.
 - **Remove All** — restores TTG, all local GUI enhancements and the original Remote Console package.
 
