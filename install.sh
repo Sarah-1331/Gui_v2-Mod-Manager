@@ -1708,10 +1708,10 @@ case "$OPTION" in
     if [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ] || sensors_backup_exists || ac_input_backup_exists || ac_loads_backup_exists || solar_backup_exists || [ -d "$REMOTE_BACKUP" ]; then
         echo
         echo "Removing installed GUI Enhancements..."
-        if sensors_installed; then remove_sensors; fi
-        if ac_input_installed || ac_loads_installed; then remove_ac; fi
-        if solar_installed; then remove_solar; fi
-        if remote_console_installed; then remove_remote_console; fi
+        if sensors_backup_exists; then remove_sensors || echo "ERROR: Sensor restoration failed; overlay retained."; fi
+        if ac_input_backup_exists || ac_loads_backup_exists; then remove_ac || echo "ERROR: AC widget restoration failed; overlay retained."; fi
+        if solar_backup_exists; then remove_solar || echo "ERROR: Solar widget restoration failed; overlay retained."; fi
+        if remote_console_installed || [ -d "$REMOTE_BACKUP" ]; then remove_remote_console || echo "ERROR: Remote Console restoration failed; overlay retained."; fi
         echo
         echo "GUI Enhancements removal pass complete."
     else
