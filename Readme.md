@@ -9,7 +9,7 @@ It automatically:
 * Requires overlay-fs, installs it automatically when missing and verifies active mounts
 * Creates timestamped backups
 * Installs only the selected modifications
-* Manages the local GUI enhancements and Remote Console Mods together as one bundle
+* Manages local GUI enhancements and Remote Console as separate mods
 * Keeps Battery Time Estimator (TTG) as an independent option
 * Provides Install All and Remove All for every Mod Manager modification
 * Restarts the GUI automatically when required
@@ -208,29 +208,28 @@ The installer detects the installed state of each module and presents the follow
 ```text
 Installed Mods:
 
-1) Battery Time Estimator (TTG)  ✅ Installed
-2) GUI Enhancements              ⚠ Partially Installed (2/5)
-   - Smaller Solar Widget
-   - AC Input / Output Enhancements
-   - Live Sensor Status Bar
-   - Remote Console Mods
-
---------------------------------------
-3) Install All
-4) Remove All
-5) Exit
+1) Battery Time Estimator (TTG)
+2) GUI Enhancements
+3) Remote Console Mod
+4) Install All
+5) Remove All
+6) Exit
 ```
 
 ## Menu options
 
 - **Battery Time Estimator (TTG)** — installs or removes TTG independently.
-- **GUI Enhancements** — installs or removes the complete GUI bundle, including:
+- **GUI Enhancements** — installs or removes only the local touchscreen GUI enhancements:
   - Smaller Solar Widget
   - AC Input / Output Enhancements (AC Input and AC Loads widgets)
   - Live Sensor Status Bar
-  - Remote Console versions of these enhancements (the matching prebuilt package)
-- **Install All** — installs TTG and the complete GUI Enhancements bundle. Already-installed components are skipped.
-- **Remove All** — restores TTG, all local GUI enhancements and the original Remote Console package.
+- **Remote Console Mod** — independently installs or removes the Remote Console package. On installation, choose:
+  - **Stable – Stock Victron GUI-v2** from the Remote Console repository's `main` branch.
+  - **Test – Development build** from `test/current-development`.
+- **Install All** — installs TTG, local GUI enhancements and the Remote Console Mod. Existing components are skipped.
+- **Remove All** — restores TTG, all local GUI enhancements and the original Remote Console files.
+
+The stock Stable package is deliberately treated as a Mod Manager mod even though its contents are unmodified Victron files. It receives an install marker, channel identity, backup and checksum validation, and can be removed through the same restoration process as the Test package.
 
 The installer continues to run its compatibility, file, permission, backup and package-checksum validations. Unsupported Venus OS versions are not modified by the Remote Console installer.
 
@@ -238,7 +237,7 @@ The installer continues to run its compatibility, file, permission, backup and p
 
 The three projects remain independent:
 
-- [GUI-v2 Mod Manager](https://github.com/Sarah-1331/Gui_v2-Mod-Manager) — installer, local GUI mods, dependency checks and removal.
+- [GUI-v2 Mod Manager](https://github.com/Sarah-1331/Gui_v2-Mod-Manager) — installer, local GUI mods, Remote Console channel selection, dependency checks and removal.
 - [GUI-v2 Remote Console](https://github.com/Sarah-1331/Gui_v2-Remote-Console) — separate Remote Console GUI-v2/WASM packages and firmware manifests.
 - [venus-os_overlay-fs](https://github.com/Sarah-1331/venus-os_overlay-fs) — separate overlay-fs dependency fork.
 
@@ -255,7 +254,7 @@ Remove All restores the Mod Manager modifications and removes only these three r
 It leaves other applications' registrations and their shared overlay data in place. The installer lists any other registered applications and offers a separate, explicit full overlay-fs uninstall. That full uninstall disables all overlays and deletes **all shared overlay data**, including data belonging to other applications. If declined, the shared installation and data are preserved.
 
 ---
- 
+
 # 💾 Automatic Backup System
 
 Before any modification is applied, a timestamped backup is created.
@@ -282,16 +281,14 @@ Your original GUI files are never modified without first creating a backup.
 
 # 🔄 Removing Mods
 
-Battery Time Estimator (TTG) remains independent. The **GUI Enhancements** option manages the three local GUI enhancements and Remote Console Mods together. If any part of that bundle is installed, selecting the option removes the installed parts; if none are installed, it runs the installation checks and installs the supported parts.
+Each module can be removed independently:
 
-Removing modifications will:
+- **Battery Time Estimator** restores its original systemcalc file.
+- **GUI Enhancements** restores only the local touchscreen GUI files and sensor icons.
+- **Remote Console Mod** restores the original Venus OS Remote Console files in place, regardless of whether Stable or Test was installed.
+- **Remove All** restores every Mod Manager component and then runs the existing overlay-fs registration removal and warning/confirmation process.
 
-* Restore the original files from their backups
-* Restore the original Remote Console package when selected
-* Remove associated resources, such as the custom sensor SVG icons
-* Restart the relevant services when required
-
-**Remove All** performs this restoration for every Mod Manager component, then runs the existing overlay-fs registration removal and warning/confirmation process. A full shared overlay-fs uninstall is never performed without its separate confirmation.
+A full shared overlay-fs uninstall is never performed without its separate confirmation.
 
 ---
 
