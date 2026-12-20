@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.19
+# Version 1.20
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.19"
+MOD_VERSION="1.20"
 
 # ============================================================
 # Terminal colours
@@ -72,6 +72,7 @@ NEED_SYSTEMCALC_RESTART=0
 # ============================================================
 
 ICON_DIR="/data/custom-icons"
+ICON_BACKUP_DIR="/data/gui-v2-mod-manager/sensor-icons-original"
 
 write_svg()
 {
@@ -84,201 +85,114 @@ install_sensor_icons()
 {
     echo "Installing custom status bar icons..."
 
-    mkdir -p "$ICON_DIR"
+    mkdir -p "$ICON_DIR" "$ICON_BACKUP_DIR" || return 1
+    local icon
+    for icon in temp.svg external.svg snowflake.svg water.svg tempB.svg externalB.svg snowflakeB.svg waterB.svg; do
+        if [ -e "$ICON_DIR/$icon" ] && [ ! -e "$ICON_BACKUP_DIR/$icon" ]; then cp -p "$ICON_DIR/$icon" "$ICON_BACKUP_DIR/$icon" || return 1; fi
+    done
 
     # White icons
-    write_svg temp.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>'
+    write_svg temp.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>' || return 1
 
-    write_svg external.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>'
+    write_svg external.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>' || return 1
 
-    write_svg snowflake.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>'
+    write_svg snowflake.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>' || return 1
 
-    write_svg water.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>'
+    write_svg water.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>' || return 1
 
     # Black icons
-    write_svg tempB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>'
+    write_svg tempB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>' || return 1
 
-    write_svg externalB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>'
+    write_svg externalB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>' || return 1
 
-    write_svg snowflakeB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>'
+    write_svg snowflakeB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>' || return 1
 
-    write_svg waterB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>'
+    write_svg waterB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>' || return 1
 
     echo "Custom icons installed."
+    return 0
 }
 
 remove_sensor_icons()
 {
     echo "Removing custom status bar icons..."
 
-    rm -f "$ICON_DIR"/temp*.svg \
-          "$ICON_DIR"/external*.svg \
-          "$ICON_DIR"/snowflake*.svg \
-          "$ICON_DIR"/water*.svg
-
+    local icon failed=0
+    for icon in temp.svg external.svg snowflake.svg water.svg tempB.svg externalB.svg snowflakeB.svg waterB.svg; do
+        if [ -f "$ICON_BACKUP_DIR/$icon" ]; then
+            cp -p "$ICON_BACKUP_DIR/$icon" "$ICON_DIR/$icon" || failed=1
+            [ "$failed" -eq 1 ] || rm -f "$ICON_BACKUP_DIR/$icon"
+        else
+            rm -f "$ICON_DIR/$icon" || failed=1
+        fi
+    done
+    rmdir "$ICON_BACKUP_DIR" 2>/dev/null || true
     rmdir "$ICON_DIR" 2>/dev/null || true
+    return "$failed"
 }
 
 
 # ============================================================
-# Optional overlay-fs installation
-# ============================================================
-
+# Mandatory overlay-fs installation and verification
+REMOTE_OVERLAY_DIR="/var/www/venus"
+REMOTE_OVERLAY_APP="gui-v2-mod-manager-remote-console"
 GUI_ROOT="$ORIG_GUI"
 
-USE_OVERLAY=0
-
+# There is deliberately no direct-write fallback.
 if [ ! -d "$OVERLAY_APP" ]; then
-    echo
-    echo "Overlay-fs is not currently installed."
-    echo
-    echo "Overlay-fs protects Venus OS system files by keeping modifications"
-    echo "in a separate writable layer rather than changing the base filesystem."
-    echo
-    echo "1) Install and use overlay-fs (recommended)"
-    echo "2) Continue without overlay-fs"
-    echo
-    read -r -p "$(printf '%b' "${CYAN}Choose [1/2] (default 1): ${RESET}")" OVERLAY_CHOICE
-    OVERLAY_CHOICE="${OVERLAY_CHOICE:-1}"
-
-    case "$OVERLAY_CHOICE" in
-        1)
-            echo
-            echo "Checking required download tools..."
-            for TOOL in wget unzip rsync; do
-                if ! command -v "$TOOL" >/dev/null 2>&1; then
-                    echo "ERROR: Required command '$TOOL' is not available."
-                    exit 1
-                fi
-            done
-
-            OVERLAY_INSTALL="/tmp/install_overlay-fs.sh"
-            OVERLAY_INSTALL_URL="https://raw.githubusercontent.com/Sarah-1331/venus-os_overlay-fs/master/install.sh"
-
-            echo "Downloading overlay-fs installer..."
-            wget -O "$OVERLAY_INSTALL" "$OVERLAY_INSTALL_URL"
-            if [ ! -s "$OVERLAY_INSTALL" ]; then
-                echo "ERROR: Could not download overlay-fs installer."
-                exit 1
-            fi
-
-            echo "Installing overlay-fs..."
-            bash "$OVERLAY_INSTALL"
-            rm -f "$OVERLAY_INSTALL"
-
-            if [ ! -d "$OVERLAY_APP" ]; then
-                echo "ERROR: overlay-fs installation did not create $OVERLAY_APP"
-                exit 1
-            fi
-            USE_OVERLAY=1
-            ;;
-        2)
-            echo
-            echo "Continuing without overlay-fs."
-            echo "Changes will be written directly to the Venus OS filesystem."
-            ;;
-        *)
-            echo "Invalid selection. Please run the installer again and choose 1 or 2."
-            exit 1
-            ;;
-    esac
-else
-    GUI_REGISTERED=0
-    SYSTEMCALC_REGISTERED=0
-
-    if [ -f "$OVERLAY_CONF" ]; then
-        grep -qF "gui-v2-mod-manager" "$OVERLAY_CONF" && GUI_REGISTERED=1
-        grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF" && SYSTEMCALC_REGISTERED=1
-    fi
-
-    if [ "$GUI_REGISTERED" = "1" ] && [ "$SYSTEMCALC_REGISTERED" = "1" ]; then
-        echo "This Mod Manager is already registered with overlay-fs."
-        USE_OVERLAY=1
-    else
-        echo
-        echo "An overlay-fs installation already exists."
-        echo "This Mod Manager is not fully registered with it."
-        echo
-        echo "1) Use the existing overlay-fs installation (recommended)"
-        echo "2) Continue without overlay-fs"
-        echo
-        read -r -p "Choose [1/2] (default 1): " OVERLAY_CHOICE
-        OVERLAY_CHOICE="${OVERLAY_CHOICE:-1}"
-
-        case "$OVERLAY_CHOICE" in
-            1)
-                USE_OVERLAY=1
-                ;;
-            2)
-                echo
-                echo "Continuing without overlay-fs."
-                echo "Existing shared overlay-fs installation will be left untouched."
-                echo "Changes will be written directly to the Venus OS filesystem."
-                ;;
-            *)
-                echo "Invalid selection. Please run the installer again and choose 1 or 2."
-                exit 1
-                ;;
-        esac
-    fi
-fi
-
-# ============================================================
-# Detect and prepare overlay-fs
-# ============================================================
-
-# overlay-fs exposes the merged filesystem at the ORIGINAL directory path.
-# Never use .../upper as GUI_ROOT: upper contains only changed files.
-GUI_ROOT="$ORIG_GUI"
-
-if [ "$USE_OVERLAY" = "1" ] && [ -d "$OVERLAY_APP" ]; then
-    echo "Overlay-fs installation found; enabling it for this Mod Manager."
-
-    for REQUIRED in "$OVERLAY_ADD" "$OVERLAY_ENABLE" "$OVERLAY_CHECK"; do
-        if [ ! -f "$REQUIRED" ]; then
-            echo "ERROR: Overlay-fs is present but a required helper is missing:"
-            echo "$REQUIRED"
-            exit 1
-        fi
+    echo "overlay-fs is required and is not installed; installing Sarah-1331's fork..."
+    for TOOL in wget unzip rsync; do
+        command -v "$TOOL" >/dev/null 2>&1 || { echo "ERROR: Required command $TOOL is unavailable."; exit 1; }
     done
-
-    # Register both directories used by this manager. The systemcalc code
-    # lives outside gui-v2 and needs its own overlay mapping.
-    bash "$OVERLAY_ADD" gui-v2-mod-manager "$ORIG_GUI"
-    bash "$OVERLAY_ADD" gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"
-
-    # Re-enable overlays in case registrations existed but had been disabled.
-    bash "$OVERLAY_ENABLE"
-
-    overlay_path_is_active()
-    {
-        local dir="$1"
-        while [ "$dir" != "/" ]; do
-            if bash "$OVERLAY_CHECK" "$dir" >/dev/null 2>&1; then
-                return 0
-            fi
-            dir="$(dirname "$dir")"
-        done
-        return 1
-    }
-
-    if ! overlay_path_is_active "$ORIG_GUI"; then
-        echo "ERROR: GUI v2 is not covered by an active overlay-fs mount."
-        echo "No files have been modified."
-        exit 1
+    OVERLAY_INSTALL="/tmp/gui-mod-manager-overlay-install.sh"
+    OVERLAY_INSTALL_URL="https://raw.githubusercontent.com/Sarah-1331/venus-os_overlay-fs/master/install.sh"
+    rm -f "$OVERLAY_INSTALL"
+    if ! wget -q -O "$OVERLAY_INSTALL" "$OVERLAY_INSTALL_URL" || [ ! -s "$OVERLAY_INSTALL" ]; then
+        rm -f "$OVERLAY_INSTALL"; echo "ERROR: Could not download overlay-fs installer."; exit 1
     fi
-
-    if ! overlay_path_is_active "$SYSTEMCALC_DIR"; then
-        echo "ERROR: dbus-systemcalc-py is not covered by an active overlay-fs mount."
-        echo "No files have been modified."
-        exit 1
+    if ! bash "$OVERLAY_INSTALL"; then
+        rm -f "$OVERLAY_INSTALL"; echo "ERROR: overlay-fs installation failed."; exit 1
     fi
-
-    echo "Overlay-fs is active for GUI v2 and systemcalc."
-else
-    echo "Overlay-fs not selected; using the standard Venus OS directories."
-    echo "Changes will be made directly to the root filesystem."
+    rm -f "$OVERLAY_INSTALL"
 fi
+
+for REQUIRED in "$OVERLAY_ADD" "$OVERLAY_ENABLE" "$OVERLAY_CHECK" "$OVERLAY_REMOVE" "$OVERLAY_UNINSTALL" "$OVERLAY_CONF"; do
+    if [ ! -f "$REQUIRED" ]; then
+        echo "ERROR: overlay-fs is incomplete: $REQUIRED"
+        echo "Refusing to write to the underlying Venus OS filesystem."; exit 1
+    fi
+done
+for REQUIRED_DIR in "$ORIG_GUI" "$SYSTEMCALC_DIR" "$REMOTE_OVERLAY_DIR"; do
+    if [ ! -d "$REQUIRED_DIR" ] || [ -L "$REQUIRED_DIR" ]; then
+        echo "ERROR: Required overlay directory is missing or a symlink: $REQUIRED_DIR"; exit 1
+    fi
+done
+
+# The current overlay-fs helper ignores --no-mount and may mount immediately.
+# Run the helper normally, then explicitly enable and verify all three paths.
+if ! bash "$OVERLAY_ADD" gui-v2-mod-manager "$ORIG_GUI"; then echo "ERROR: Could not register local GUI overlay."; exit 1; fi
+if ! bash "$OVERLAY_ADD" gui-v2-mod-manager-systemcalc "$SYSTEMCALC_DIR"; then echo "ERROR: Could not register systemcalc overlay."; exit 1; fi
+if ! bash "$OVERLAY_ADD" "$REMOTE_OVERLAY_APP" "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Could not register Remote Console overlay."; exit 1; fi
+
+echo "Enabling overlay-fs..."
+if ! bash "$OVERLAY_ENABLE"; then echo "ERROR: overlay-fs enable script reported failure."; exit 1; fi
+
+overlay_path_is_active()
+{
+    local dir="$1"
+    while [ "$dir" != "/" ]; do
+        if bash "$OVERLAY_CHECK" "$dir" >/dev/null 2>&1; then return 0; fi
+        dir="$(dirname "$dir")"
+    done
+    return 1
+}
+for CHECK_DIR in "$ORIG_GUI" "$SYSTEMCALC_DIR" "$REMOTE_OVERLAY_DIR"; do
+    if ! overlay_path_is_active "$CHECK_DIR"; then
+        echo "ERROR: No active overlay-fs mount covers $CHECK_DIR"
+        echo "Refusing to modify any Venus OS files."; exit 1
+    fi
+done
+echo "Active overlay-fs coverage verified for local GUI, systemcalc and Remote Console."
 
 COMPONENTS="$GUI_ROOT/Victron/VenusOS/components"
 WIDGETS="$COMPONENTS/widgets"
@@ -324,22 +238,15 @@ echo "✅ GUI files located"
 
 backup_file()
 {
-    FILE="$1"
-    NAME="$2"
-
-    if [ -f "$FILE" ]; then
-
-        BACKUP="$FILE.bak-$NAME-$(date +%Y%m%d-%H%M%S)"
-
-        cp "$FILE" "$BACKUP"
-
-        echo "Backup:"
-        echo "$BACKUP"
-
-    else
-        echo "⚠ File not found:"
-        echo "$FILE"
+    local file="$1" name="$2" stamp
+    [ -f "$file" ] && [ -r "$file" ] || { echo "ERROR: Backup source is missing or unreadable: $file"; return 1; }
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    BACKUP="$file.bak-$name-$stamp"
+    if [ -e "$BACKUP" ] || ! cp -p "$file" "$BACKUP" || ! cmp -s "$file" "$BACKUP"; then
+        rm -f "$BACKUP"; echo "ERROR: Could not create and verify backup for $file"; return 1
     fi
+    echo "Backup created: $BACKUP"
+    return 0
 }
 
 
@@ -349,31 +256,14 @@ backup_file()
 
 restore_file()
 {
-    FILE="$1"
-    NAME="$2"
-
-    BACKUP=$(ls -t "$FILE.bak-$NAME-"* 2>/dev/null | head -n1 || true)
-
-    if [ -f "$BACKUP" ]; then
-
-        cp "$BACKUP" "$FILE"
-
-        echo "Restored:"
-        echo "$FILE"
-
-        echo "Removing backup:"
-        echo "$BACKUP"
-
-        rm -f "$BACKUP"
-
-        NEED_RESTART=1
-
-    else
-
-        echo "⚠ No backup found for:"
-        echo "$FILE"
-
-    fi
+    local file="$1" name="$2" backup
+    backup="$(ls -t "$file.bak-$name-"* 2>/dev/null | head -n 1)"
+    if [ -z "$backup" ] || [ ! -f "$backup" ]; then echo "ERROR: No verified backup found for $file"; return 1; fi
+    if ! cp -p "$backup" "$file" || ! cmp -s "$backup" "$file"; then echo "ERROR: Restore failed; backup retained at $backup"; return 1; fi
+    if ! rm -f "$backup"; then echo "ERROR: Restored $file but could not remove backup $backup"; return 1; fi
+    echo "Restored: $file"
+    NEED_RESTART=1
+    return 0
 }
 
 
@@ -382,36 +272,57 @@ restore_file()
 # Mod detection
 # ============================================================
 
-battery_installed()
+battery_backup_exists()
 {
-    compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null &&
-        grep -qF "ttg = self._dbusmonitor.get_value" "$SYSTEMCALC"
+    compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null
 }
 
+battery_installed()
+{
+    battery_backup_exists && grep -qF "ttg = self._dbusmonitor.get_value" "$SYSTEMCALC"
+}
+
+
+sensors_backup_exists()
+{
+    compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null
+}
 
 sensors_installed()
 {
-    compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null &&
-        grep -qF "id: liveSensorRow" "$STATUSBAR_LANDSCAPE"
+    sensors_backup_exists && grep -qF "id: liveSensorRow" "$STATUSBAR_LANDSCAPE"
 }
 
+
+ac_input_backup_exists()
+{
+    compgen -G "$ACINPUT.bak-ac-*" > /dev/null
+}
 
 ac_input_installed()
 {
-    compgen -G "$ACINPUT.bak-ac-*" > /dev/null &&
-        grep -qF "id: liveValuesArea" "$ACINPUT"
+    ac_input_backup_exists && grep -qF "id: liveValuesArea" "$ACINPUT"
 }
 
 
+ac_loads_backup_exists()
+{
+    compgen -G "$ACLOADS.bak-ac-*" > /dev/null
+}
+
 ac_loads_installed()
 {
-    compgen -G "$ACLOADS.bak-ac-*" > /dev/null &&
-        grep -qF "id: contentRoot" "$ACLOADS"
+    ac_loads_backup_exists && grep -qF "id: contentRoot" "$ACLOADS"
+}
+
+solar_backup_exists()
+{
+    compgen -G "$SOLAR.bak-solar-*" > /dev/null
 }
 
 solar_installed()
 {
-    compgen -G "$SOLAR.bak-solar-*" > /dev/null &&
+    solar_backup_exists &&
         grep -qF "preferredSize: VenusOS.OverviewWidget_PreferredSize_Any" "$SOLAR" &&
         ! grep -qF "_showPhases || _canShowGraph" "$SOLAR"
 }
@@ -838,9 +749,9 @@ install_battery()
     echo "Installing Battery Time Estimator..."
     echo
 
-    backup_file "$SYSTEMCALC" "ttg"
+    if ! backup_file "$SYSTEMCALC" "ttg"; then return 1; fi
 
-    python3 - "$SYSTEMCALC" <<'PY'
+    if ! python3 - "$SYSTEMCALC" <<'PY'
 import sys
 
 file = sys.argv[1]
@@ -884,8 +795,16 @@ with open(file, "w") as f:
 print("✅ Battery Time Estimator code installed")
 PY
 
-    python3 -c "compile(open('$SYSTEMCALC').read(), '$SYSTEMCALC', 'exec')"
-
+    then
+        echo "ERROR: Battery patch failed; restoring original."
+        restore_file "$SYSTEMCALC" "ttg" || echo "ERROR: Manual recovery required; backup retained."
+        return 1
+    fi
+    if ! python3 -c "compile(open('$SYSTEMCALC').read(), '$SYSTEMCALC', 'exec')"; then
+        echo "ERROR: Systemcalc syntax validation failed; restoring original."
+        restore_file "$SYSTEMCALC" "ttg" || echo "ERROR: Manual recovery required; backup retained."
+        return 1
+    fi
     echo "✅ Systemcalc syntax OK"
 
     NEED_SYSTEMCALC_RESTART=1
@@ -898,9 +817,9 @@ remove_battery()
     echo "Removing Battery Time Estimator..."
     echo
 
-    restore_file "$SYSTEMCALC" "ttg"
-
+    if ! restore_file "$SYSTEMCALC" "ttg"; then return 1; fi
     NEED_SYSTEMCALC_RESTART=1
+    return 0
 }
 
 # ============================================================
@@ -922,11 +841,14 @@ install_sensors()
 
     echo "Installing Live Sensor Status Bar"
 
-    backup_file "$STATUSBAR_LANDSCAPE" "sensors"
-
-    install_sensor_icons
-
-    python3 - "$STATUSBAR_LANDSCAPE" <<'PY'
+    if ! backup_file "$STATUSBAR_LANDSCAPE" "sensors"; then return 1; fi
+    if ! install_sensor_icons; then
+        echo "ERROR: Sensor icon installation failed; restoring status bar and icon files."
+        restore_file "$STATUSBAR_LANDSCAPE" "sensors"
+        remove_sensor_icons
+        return 1
+    fi
+    if ! python3 - "$STATUSBAR_LANDSCAPE" <<'PY'
 import sys
 
 file = sys.argv[1]
@@ -946,8 +868,8 @@ marker = '''\tLabel {
 \t\tid: connectivityRow
 '''
 
-if marker not in data:
-    print("❌ Could not find StatusBar_Landscape insertion point")
+if data.count(marker) != 1:
+    print(f"❌ Expected exactly one StatusBar_Landscape insertion point; found {data.count(marker)}")
     sys.exit(1)
 
 custom = r'''	Label {
@@ -1107,9 +1029,15 @@ with open(file, "w") as f:
 print("✅ Sensor mod inserted into StatusBar_Landscape.qml")
 PY
 
+    then
+        echo "ERROR: Sensor QML patch failed; rolling back."
+        restore_file "$STATUSBAR_LANDSCAPE" "sensors"
+        remove_sensor_icons
+        return 1
+    fi
     NEED_RESTART=1
-
     echo "Sensors installed"
+    return 0
 }
 
 
@@ -1120,10 +1048,9 @@ remove_sensors()
 
 echo "Removing Live Sensor Status Bar"
 
-restore_file "$STATUSBAR_LANDSCAPE" "sensors"
-
-remove_sensor_icons
-
+if ! restore_file "$STATUSBAR_LANDSCAPE" "sensors"; then return 1; fi
+if ! remove_sensor_icons; then return 1; fi
+return 0
 }
 # ============================================================
 # AC Widget Enhancements
@@ -1151,16 +1078,13 @@ if ac_input_installed; then
 else
 
     if [ "$PREFLIGHT_AC_INPUT" = "1" ]; then
-    backup_file "$ACINPUT" "ac"
-
-    ac_widget_transform "$ACINPUT" apply input "$VEbus_SERVICE"
-
-    if [ "$?" -eq 0 ]; then
+    if ! backup_file "$ACINPUT" "ac"; then return 1; fi
+    if ac_widget_transform "$ACINPUT" apply input "$VEbus_SERVICE"; then
         echo "AC Input installed"
         NEED_RESTART=1
     else
-        echo "FAILED: AC Input was not installed. Removing the unused backup."
-        rm -f "$BACKUP"
+        echo "FAILED: AC Input was not installed; restoring original."
+        restore_file "$ACINPUT" "ac" || echo "ERROR: AC Input backup retained for manual recovery."
     fi
     else
         echo "AC Input Widget skipped by pre-flight; no backup or changes made."
@@ -1179,16 +1103,13 @@ if ac_loads_installed; then
 else
 
     if [ "$PREFLIGHT_AC_LOADS" = "1" ]; then
-    backup_file "$ACLOADS" "ac"
-
-    ac_widget_transform "$ACLOADS" apply loads "$VEbus_SERVICE"
-
-    if [ "$?" -eq 0 ]; then
+    if ! backup_file "$ACLOADS" "ac"; then return 1; fi
+    if ac_widget_transform "$ACLOADS" apply loads "$VEbus_SERVICE"; then
         NEED_RESTART=1
         echo "AC Loads installed"
     else
-        echo "FAILED: AC Loads was not installed. Removing the unused backup."
-        rm -f "$BACKUP"
+        echo "FAILED: AC Loads was not installed; restoring original."
+        restore_file "$ACLOADS" "ac" || echo "ERROR: AC Loads backup retained for manual recovery."
     fi
     else
         echo "AC Loads Widget skipped by pre-flight; no backup or changes made."
@@ -1216,9 +1137,8 @@ install_solar()
     echo "Installing Solar Widget Size mod..."
     echo
 
-    backup_file "$SOLAR" "solar"
-
-    python3 - "$SOLAR" <<'PY'
+    if ! backup_file "$SOLAR" "solar"; then return 1; fi
+    if ! python3 - "$SOLAR" <<'PY'
 import sys
 
 file = sys.argv[1]
@@ -1247,9 +1167,14 @@ with open(file, "w") as f:
 print("✅ Solar Widget Size modified")
 PY
 
+    then
+        echo "ERROR: Solar patch failed; restoring original."
+        restore_file "$SOLAR" "solar"
+        return 1
+    fi
     NEED_RESTART=1
-
     echo "Solar Widget Size installed"
+    return 0
 }
 
 
@@ -1274,11 +1199,11 @@ remove_ac()
 echo "Removing AC Widget Enhancements"
 
 
-restore_file "$ACINPUT" "ac"
-
-restore_file "$ACLOADS" "ac"
-
-
+local failed=0
+if ac_input_backup_exists; then restore_file "$ACINPUT" "ac" || failed=1; fi
+if ac_loads_backup_exists; then restore_file "$ACLOADS" "ac" || failed=1; fi
+[ "$failed" -eq 0 ] || { echo "ERROR: One or more AC widgets could not be restored."; return 1; }
+return 0
 }
 # ============================================================
 # Remove this mod's overlay-fs registrations
@@ -1286,133 +1211,87 @@ restore_file "$ACLOADS" "ac"
 
 remove_overlay_registrations()
 {
-    if [ ! -d "$OVERLAY_APP" ]; then
-        echo "overlay-fs is not installed - no overlay registrations to remove."
-        return 0
-    fi
-
+    if [ ! -d "$OVERLAY_APP" ]; then echo "overlay-fs is not installed - no registrations to remove."; return 0; fi
     if [ ! -f "$OVERLAY_REMOVE" ] || [ ! -f "$OVERLAY_CONF" ]; then
-        echo "WARNING: overlay-fs removal helper or configuration is missing."
-        echo "The mod files have been restored, but overlay registrations were left unchanged."
+        echo "WARNING: overlay-fs removal helper/config missing; registrations left unchanged."; return 1
+    fi
+    echo "Removing only this Mod Manager's overlay registrations..."
+    GUI_SERVICE=""
+    if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then GUI_SERVICE="/service/gui-v2"
+    elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then GUI_SERVICE="/service/start-gui"; fi
+    GUI_STOPPED=0; SYSTEMCALC_STOPPED=0
+    REG_REMOVE_FAILED=0
+
+    if grep -Eq '(^|[[:space:],])gui-v2-mod-manager([,[:space:]]|$)' "$OVERLAY_CONF"; then
+        if [ -n "$GUI_SERVICE" ]; then svc -d "$GUI_SERVICE"; GUI_STOPPED=1; sleep 3
+        else echo "WARNING: GUI service not found; cannot stop before unmount."; fi
+        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager; then echo "WARNING: Local GUI registration removal failed."; REG_REMOVE_FAILED=1; fi
+    else echo "Local GUI overlay registration is already absent."; fi
+
+    if grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF"; then
+        if [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; then
+            svc -d /service/dbus-systemcalc-py; SYSTEMCALC_STOPPED=1
+        else echo "WARNING: systemcalc service not found; cannot stop before unmount."; fi
+        if ! bash "$OVERLAY_REMOVE" gui-v2-mod-manager-systemcalc; then echo "WARNING: systemcalc registration removal failed."; REG_REMOVE_FAILED=1; fi
+    else echo "Systemcalc overlay registration is already absent."; fi
+
+    if grep -qF "$REMOTE_OVERLAY_APP" "$OVERLAY_CONF"; then
+        if [ -e /service/vrmlogger ] || [ -L /service/vrmlogger ]; then svc -d /service/vrmlogger; fi
+        if ! bash "$OVERLAY_REMOVE" "$REMOTE_OVERLAY_APP"; then echo "WARNING: Remote Console registration removal failed."; REG_REMOVE_FAILED=1; fi
+        if [ -e /service/vrmlogger ] || [ -L /service/vrmlogger ]; then svc -u /service/vrmlogger; fi
+    else echo "Remote Console overlay registration is already absent."; fi
+
+    if grep -Eq "gui-v2-mod-manager|gui-v2-mod-manager-systemcalc|gui-v2-mod-manager-remote-console" "$OVERLAY_CONF"; then
+        echo "ERROR: One or more Mod Manager overlay registrations remain."
+        REG_REMOVE_FAILED=1
+    fi
+    if [ "$REG_REMOVE_FAILED" -ne 0 ]; then
+        echo "ERROR: Registration cleanup is incomplete; shared overlay-fs will not be uninstalled."
+        if [ "$GUI_STOPPED" = "1" ]; then svc -u "$GUI_SERVICE"; fi
+        if [ "$SYSTEMCALC_STOPPED" = "1" ]; then svc -u /service/dbus-systemcalc-py; fi
         return 1
     fi
 
     echo
-    echo "Removing GUI Mod Manager overlay registrations..."
-
-    GUI_SERVICE=""
-
-    if [ -e /service/gui-v2 ] || [ -L /service/gui-v2 ]; then
-        GUI_SERVICE="/service/gui-v2"
-    elif [ -e /service/start-gui ] || [ -L /service/start-gui ]; then
-        GUI_SERVICE="/service/start-gui"
-    fi
-
-    GUI_STOPPED=0
-    SYSTEMCALC_STOPPED=0
-
-    if grep -qF "gui-v2-mod-manager" "$OVERLAY_CONF"; then
-        if [ -n "$GUI_SERVICE" ]; then
-            echo "Stopping Venus GUI before removing overlay..."
-            svc -d "$GUI_SERVICE"
-            GUI_STOPPED=1
-            sleep 3
-        else
-            echo "WARNING: GUI service not found; cannot stop it before unmount."
-        fi
-
-        bash "$OVERLAY_REMOVE" gui-v2-mod-manager
-    else
-        echo "GUI overlay registration is already absent."
-    fi
-
-    if grep -qF "gui-v2-mod-manager-systemcalc" "$OVERLAY_CONF"; then
-        bash "$OVERLAY_REMOVE" gui-v2-mod-manager-systemcalc
-    else
-        echo "Systemcalc overlay registration is already absent."
-    fi
-
-    echo
     echo "GUI MOD REMOVAL COMPLETE"
-    echo "The Mod Manager's GUI modifications and its overlay registrations have been removed."
-    echo
-
+    echo "Only this Mod Manager's three registrations have been removed."
     OTHER_APPS="$(awk '
         /^\// && NF >= 2 {
             count = split($2, names, ",")
             for (i = 1; i <= count; i++) {
-                if (names[i] != "" && names[i] != "gui-v2-mod-manager" && names[i] != "gui-v2-mod-manager-systemcalc")
-                    print names[i]
+                if (names[i] != "" && names[i] != "gui-v2-mod-manager" &&
+                    names[i] != "gui-v2-mod-manager-systemcalc" &&
+                    names[i] != "gui-v2-mod-manager-remote-console") print names[i]
             }
         }
     ' "$OVERLAY_CONF" | sort -u)"
-
     if [ -n "$OTHER_APPS" ]; then
-        echo "The following other applications are registered with overlay-fs:"
-        printf '%s\n' "$OTHER_APPS" | while IFS= read -r APP_NAME; do
-            [ -n "$APP_NAME" ] && echo "  - $APP_NAME"
-        done
-        echo
-        echo "Uninstalling overlay-fs will disable these applications' overlays"
-        echo "and delete ALL overlay data belonging to the shared overlay-fs installation."
-    else
-        echo "No other application registrations were found."
-        echo "Uninstalling overlay-fs will delete all overlay data."
-    fi
+        echo "Other applications still registered with overlay-fs:"
+        printf '%s\n' "$OTHER_APPS" | while IFS= read -r APP_NAME; do [ -n "$APP_NAME" ] && echo "  - $APP_NAME"; done
+        echo "A full uninstall disables their overlays and deletes ALL shared overlay data."
+    else echo "No other application registrations were found. Full uninstall deletes all remaining overlay data."; fi
 
     if [ ! -f "$OVERLAY_UNINSTALL" ]; then
-        echo
-        echo "WARNING: overlay-fs uninstall script not found:"
-        echo "$OVERLAY_UNINSTALL"
-        echo "The shared overlay-fs installation has been left in place."
+        echo "WARNING: overlay-fs uninstall script missing; shared installation preserved."
     else
-        echo
-        read -r -p "Completely uninstall overlay-fs and delete ALL overlay data? [y/N]: " CONFIRM_FULL_REMOVE
-
+        read -r -p "Completely uninstall overlay-fs and delete ALL shared overlay data? [y/N]: " CONFIRM_FULL_REMOVE
         case "$CONFIRM_FULL_REMOVE" in
             y|Y|yes|YES|Yes)
-                echo
-                echo "Stopping systemcalc before completely removing overlay-fs..."
-                if [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; then
-                    svc -d /service/dbus-systemcalc-py
-                    SYSTEMCALC_STOPPED=1
+                if [ "$SYSTEMCALC_STOPPED" = "0" ] && { [ -e /service/dbus-systemcalc-py ] || [ -L /service/dbus-systemcalc-py ]; }; then
+                    svc -d /service/dbus-systemcalc-py; SYSTEMCALC_STOPPED=1
                 fi
-
-                echo "Running the overlay-fs uninstall procedure..."
                 bash "$OVERLAY_UNINSTALL" --yes
-
-                if [ -d "$OVERLAY_APP" ]; then
-                    echo "WARNING: overlay-fs uninstall procedure finished, but the installation directory still exists."
-                else
-                    echo "overlay-fs installation directory has been removed."
-                fi
-
-                if [ "$SYSTEMCALC_STOPPED" = "1" ]; then
-                    echo "Starting systemcalc..."
-                    svc -u /service/dbus-systemcalc-py
-                    SYSTEMCALC_STOPPED=0
-                    NEED_SYSTEMCALC_RESTART=0
-                fi
+                if [ -d "$OVERLAY_APP" ]; then echo "WARNING: overlay-fs directory still exists."
+                else echo "overlay-fs and all shared overlay data removed."; fi
                 ;;
-            *)
-                echo "Full overlay-fs removal cancelled; shared installation and data have been preserved."
-                ;;
+            *) echo "Full overlay-fs removal cancelled; shared installation/data preserved." ;;
         esac
     fi
-
-    if [ "$GUI_STOPPED" = "1" ]; then
-        echo "Starting Venus GUI..."
-        svc -u "$GUI_SERVICE"
-        NEED_RESTART=0
-    else
-        NEED_RESTART=1
-    fi
-
-    if [ "$SYSTEMCALC_STOPPED" = "0" ]; then
-        NEED_SYSTEMCALC_RESTART=1
-    fi
+    if [ "$GUI_STOPPED" = "1" ]; then svc -u "$GUI_SERVICE"; NEED_RESTART=0; else NEED_RESTART=1; fi
+    if [ "$SYSTEMCALC_STOPPED" = "1" ]; then
+        svc -u /service/dbus-systemcalc-py; NEED_SYSTEMCALC_RESTART=0
+    else NEED_SYSTEMCALC_RESTART=1; fi
 }
-
 
 # ============================================================
 # Remote Console all-in-one package (separate from local GUI mods)
@@ -1421,7 +1300,8 @@ remove_overlay_registrations()
 REMOTE_TARGET="/var/www/venus/gui-v2"
 REMOTE_STATE="/data/gui-v2-mod-manager/remote-console"
 REMOTE_BACKUP="$REMOTE_STATE/original"
-REMOTE_STAGE="$REMOTE_TARGET.mod-manager-stage"
+REMOTE_STAGE="$REMOTE_STATE/stage"
+REMOTE_ADDED_MANIFEST="$REMOTE_STATE/added-paths.json"
 REMOTE_MARKER=".gui-v2-mod-manager-remote-console"
 
 REMOTE_MANIFEST_ROOT="https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/main"
@@ -1528,163 +1408,190 @@ remote_console_installed()
 
 install_remote_console()
 {
-    local version url checksum archive old_target
-    version="$(remote_console_version)" || {
-        echo "Remote Console package not changed: Venus OS version is unsupported."
-        return 1
-    }
-
-    if remote_console_installed; then
-        echo "Remote Console modifications are already installed."
-        return 0
-    fi
-
-    if [ ! -d "$REMOTE_TARGET" ]; then
-        echo "ERROR: Remote Console directory not found: $REMOTE_TARGET"
+    local version url checksum archive package_details filename required_file
+    version="$(remote_console_version)" || { echo "Remote Console package not changed: unsupported Venus OS version."; return 1; }
+    if remote_console_installed; then echo "Remote Console modifications are already installed."; return 0; fi
+    if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Remote Console overlay is not active; refusing to write."; return 1; fi
+    if [ ! -d "$REMOTE_TARGET" ] || [ -L "$REMOTE_TARGET" ]; then
+        echo "ERROR: Remote Console target is missing or is a symlink: $REMOTE_TARGET"
         return 1
     fi
-
-    if [ -e "$REMOTE_BACKUP" ]; then
-        echo "ERROR: A previous Remote Console backup already exists."
-        echo "Refusing to overwrite it. Check $REMOTE_STATE before continuing."
-        return 1
-    fi
-
-    for command_name in wget sha256sum tar gzip python3 sed head; do
-        if ! command -v "$command_name" >/dev/null 2>&1; then
-            echo "ERROR: Required command '$command_name' is unavailable."
-            return 1
-        fi
+    if [ -e "$REMOTE_BACKUP" ]; then echo "ERROR: Previous Remote Console backup exists; refusing to overwrite."; return 1; fi
+    for command_name in wget sha256sum tar gzip python3 sed head cp; do
+        command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: Required command $command_name unavailable."; return 1; }
     done
 
-    local package_details filename
     package_details="$(remote_console_package_details "$version")" || return 1
     IFS='|' read -r url checksum filename <<< "$package_details"
-    if [ -z "$url" ] || [ -z "$checksum" ] || [ -z "$filename" ]; then
-        echo "ERROR: Remote Console package selection failed for Venus OS $version."
-        return 1
-    fi
+    [ -n "$url" ] && [ -n "$checksum" ] && [ -n "$filename" ] || { echo "ERROR: Package selection failed."; return 1; }
 
-    archive="/tmp/$filename"
-    rm -f "$archive"
-    rm -rf "$REMOTE_STAGE"
-    mkdir -p "$REMOTE_STATE" || return 1
-
-    echo "Downloading Remote Console package for Venus OS $version..."
-    if ! wget -O "$archive" "$url"; then
-        rm -f "$archive"
-        echo "ERROR: Remote Console download failed."
-        return 1
-    fi
-
-    if [ "$(sha256sum "$archive" | awk '{print $1}')" != "$checksum" ]; then
-        rm -f "$archive"
-        echo "ERROR: Remote Console package checksum does not match."
-        return 1
-    fi
-
-    if ! gzip -t "$archive" || ! tar -tzf "$archive" >/dev/null 2>&1; then
-        rm -f "$archive"
-        echo "ERROR: Remote Console package is not a valid archive."
-        return 1
-    fi
-
+    archive="/tmp/$filename"; rm -f "$archive"; rm -rf "$REMOTE_STAGE"
     mkdir -p "$REMOTE_STAGE" || return 1
-    if ! tar -xzf "$archive" -C "$REMOTE_STAGE"; then
-        rm -rf "$REMOTE_STAGE"
-        rm -f "$archive"
-        echo "ERROR: Could not extract Remote Console package."
-        return 1
+    echo "Downloading Remote Console package for Venus OS $version..."
+    if ! wget -O "$archive" "$url"; then rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Download failed."; return 1; fi
+    if [ "$(sha256sum "$archive" | awk '{print $1}')" != "$checksum" ]; then
+        rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Package checksum mismatch."; return 1
     fi
+    if ! gzip -t "$archive"; then rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Invalid gzip archive."; return 1; fi
+
+    # Reject absolute/traversal paths and links before extraction.
+    if ! python3 - "$archive" "$REMOTE_STAGE" <<'PY'
+import pathlib, sys, tarfile
+archive, destination = sys.argv[1:3]
+try:
+    with tarfile.open(archive, "r:gz") as bundle:
+        members = bundle.getmembers()
+        if not members: raise ValueError("archive is empty")
+        for member in members:
+            path = pathlib.PurePosixPath(member.name)
+            if path.is_absolute() or not path.parts or any(p in ("", ".", "..") for p in path.parts):
+                raise ValueError(f"unsafe path: {member.name}")
+            if not (member.isfile() or member.isdir()):
+                raise ValueError(f"unsupported entry type: {member.name}")
+        bundle.extractall(destination, members=members)
+except Exception as exc:
+    print(f"Archive validation/extraction failed: {exc}", file=sys.stderr); sys.exit(1)
+PY
+    then rm -f "$archive"; rm -rf "$REMOTE_STAGE"; echo "ERROR: Safe archive validation failed."; return 1; fi
     rm -f "$archive"
 
     for required_file in index.html venus-gui-v2.js qtloader.js venus-gui-v2.wasm.gz venus-gui-v2.wasm.sha256; do
-        if [ ! -s "$REMOTE_STAGE/$required_file" ]; then
-            rm -rf "$REMOTE_STAGE"
-            echo "ERROR: Remote Console package is missing $required_file."
-            return 1
-        fi
+        if [ ! -s "$REMOTE_STAGE/$required_file" ]; then rm -rf "$REMOTE_STAGE"; echo "ERROR: Package missing $required_file."; return 1; fi
     done
     if [ ! -d "$REMOTE_STAGE/icons" ] || ! gzip -t "$REMOTE_STAGE/venus-gui-v2.wasm.gz"; then
-        rm -rf "$REMOTE_STAGE"
-        echo "ERROR: Remote Console package validation failed."
-        return 1
+        rm -rf "$REMOTE_STAGE"; echo "ERROR: Package validation failed."; return 1
     fi
 
     printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\n' "$version" > "$REMOTE_STAGE/$REMOTE_MARKER"
-
-    # Preserve the original Remote Console package independently of local GUI mods.
-    if ! cp -a "$REMOTE_TARGET" "$REMOTE_BACKUP"; then
-        rm -rf "$REMOTE_STAGE" "$REMOTE_BACKUP"
-        echo "ERROR: Could not back up the original Remote Console package."
-        return 1
+    mkdir -p "$REMOTE_STATE" "$REMOTE_BACKUP" || return 1
+    if ! cp -a "$REMOTE_TARGET/." "$REMOTE_BACKUP/"; then
+        rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not back up original Remote Console files."; return 1
     fi
 
-    old_target="$REMOTE_TARGET.mod-manager-old"
-    rm -rf "$old_target"
-    if ! mv "$REMOTE_TARGET" "$old_target"; then
-        rm -rf "$REMOTE_STAGE" "$REMOTE_BACKUP"
-        echo "ERROR: Could not stage the current Remote Console package."
-        return 1
-    fi
-    if ! mv "$REMOTE_STAGE" "$REMOTE_TARGET"; then
-        mv "$old_target" "$REMOTE_TARGET"
+    # Reject symlinks and incompatible destination objects before writing
+    # through the live /var/www/venus overlay mountpoint.
+    if ! python3 - "$REMOTE_STAGE" "$REMOTE_TARGET" <<'PY'
+import pathlib, sys
+stage, target = map(pathlib.Path, sys.argv[1:3])
+try:
+    for item in stage.rglob("*"):
+        rel = item.relative_to(stage)
+        current = target
+        for index, part in enumerate(rel.parts):
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f"destination contains a symlink: {current}")
+            if current.exists():
+                if index < len(rel.parts)-1 and not current.is_dir():
+                    raise ValueError(f"destination parent is not a directory: {current}")
+                if index == len(rel.parts)-1:
+                    if item.is_dir() and not current.is_dir():
+                        raise ValueError(f"directory would replace non-directory: {current}")
+                    if item.is_file() and not current.is_file():
+                        raise ValueError(f"file would replace non-file: {current}")
+except Exception as exc:
+    print(f"Unsafe destination: {exc}", file=sys.stderr); sys.exit(1)
+PY
+    then
         rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"
-        echo "ERROR: Could not install Remote Console package; original restored."
+        echo "ERROR: Unsafe existing destination path; no package files copied."
         return 1
     fi
 
-    rm -rf "$old_target"
-    echo "Remote Console modifications for Venus OS $version installed."
-    if [ -e /service/vrmlogger ]; then
-        svc -t /service/vrmlogger
-    else
-        echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."
+    # Record only paths added by this package; original files are restored
+    # from backup and unrelated files are not removed.
+    if ! python3 - "$REMOTE_STAGE" "$REMOTE_BACKUP" "$REMOTE_ADDED_MANIFEST" <<'PY'
+import hashlib, json, pathlib, sys
+stage, backup, output = map(pathlib.Path, sys.argv[1:4])
+files, directories = {}, []
+for item in sorted(stage.rglob("*")):
+    rel = item.relative_to(stage); original = backup / rel
+    if item.is_symlink(): raise SystemExit(f"Unexpected staged symlink: {rel}")
+    if item.is_dir():
+        if not original.exists(): directories.append(rel.as_posix())
+    elif item.is_file():
+        if not original.exists():
+            files[rel.as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
+    else: raise SystemExit(f"Unsupported staged object: {rel}")
+output.write_text(json.dumps({"files": files, "directories": directories}), encoding="utf-8")
+PY
+    then rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not prepare restore manifest."; return 1; fi
+
+    # In-place copy only: never rename, remove or replace the overlay mountpoint.
+    if ! cp -a "$REMOTE_STAGE/." "$REMOTE_TARGET/"; then
+        echo "ERROR: Copy failed; removing partial package files and restoring originals..."; remote_console_restore_original force; return 1
     fi
+    if ! remote_console_installed; then
+        echo "ERROR: Install marker missing; removing package files and restoring originals..."; remote_console_restore_original force; return 1
+    fi
+    rm -rf "$REMOTE_STAGE"
+    echo "Remote Console modifications for Venus OS $version installed through overlay-fs."
+    if [ -e /service/vrmlogger ]; then svc -t /service/vrmlogger
+    else echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."; fi
+}
+
+remote_console_restore_original()
+{
+    [ -d "$REMOTE_BACKUP" ] || { echo "ERROR: Original Remote Console backup is missing."; return 1; }
+    if [ -f "$REMOTE_ADDED_MANIFEST" ]; then
+        if ! python3 - "$REMOTE_TARGET" "$REMOTE_ADDED_MANIFEST" "${1:-safe}" <<'PY'
+import hashlib, json, pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+try:
+    data = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+    def safe(value):
+        rel = pathlib.PurePosixPath(value)
+        if rel.is_absolute() or not rel.parts or any(p in ("", ".", "..") for p in rel.parts):
+            raise ValueError(f"unsafe recorded path: {value}")
+        current = root
+        for part in rel.parts[:-1]:
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f"symlink parent blocks safe removal: {value}")
+        return current / rel.parts[-1]
+    for value, expected in sorted(data.get("files", {}).items(), reverse=True):
+        path = safe(value)
+        if path.is_symlink():
+            continue
+        elif path.is_file() and ((len(sys.argv) > 3 and sys.argv[3] == "force") or hashlib.sha256(path.read_bytes()).hexdigest() == expected):
+            path.unlink()
+    for value in sorted(data.get("directories", []), key=lambda x: x.count("/"), reverse=True):
+        path = safe(value)
+        if path.is_dir() and not path.is_symlink():
+            try: path.rmdir()
+            except OSError: pass
+except Exception as exc:
+    print(f"Could not remove package-added paths: {exc}", file=sys.stderr); sys.exit(1)
+PY
+        then echo "ERROR: Could not safely remove package-added paths; backup preserved."; return 1; fi
+    else
+        echo "WARNING: Legacy install has no added-path manifest; restoring originals without deleting untracked files."
+        rm -f "$REMOTE_TARGET/$REMOTE_MARKER"
+    fi
+    if ! cp -a "$REMOTE_BACKUP/." "$REMOTE_TARGET/"; then echo "ERROR: Restore failed; backup preserved."; return 1; fi
+    rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE" "$REMOTE_ADDED_MANIFEST" "$REMOTE_STATE"
+    return 0
+}
+
+remote_console_backup_exists()
+{
+    [ -d "$REMOTE_BACKUP" ] && [ -f "$REMOTE_ADDED_MANIFEST" ]
 }
 
 remove_remote_console()
 {
-    local restore_stage old_target
-    if ! remote_console_installed; then
-        echo "Remote Console modifications are not marked as installed."
-        echo "No files were changed."
-        return 0
+    if ! remote_console_installed && [ ! -d "$REMOTE_BACKUP" ]; then echo "Remote Console modifications are not installed."; return 0; fi
+    if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then
+        echo "ERROR: Remote Console overlay is not active; refusing to restore through an unverified path."; return 1
     fi
-    if [ ! -d "$REMOTE_BACKUP" ]; then
-        echo "ERROR: Original Remote Console backup is missing."
-        echo "No files were changed."
+    if [ ! -d "$REMOTE_TARGET" ] || [ -L "$REMOTE_TARGET" ]; then
+        echo "ERROR: Remote Console target is missing or is a symlink: $REMOTE_TARGET"
         return 1
     fi
-
-    restore_stage="$REMOTE_TARGET.mod-manager-restore"
-    old_target="$REMOTE_TARGET.mod-manager-removing"
-    rm -rf "$restore_stage" "$old_target"
-
-    if ! cp -a "$REMOTE_BACKUP" "$restore_stage"; then
-        rm -rf "$restore_stage"
-        echo "ERROR: Could not prepare the original Remote Console package."
-        return 1
-    fi
-    if ! mv "$REMOTE_TARGET" "$old_target"; then
-        rm -rf "$restore_stage"
-        echo "ERROR: Could not stage the modified Remote Console package."
-        return 1
-    fi
-    if ! mv "$restore_stage" "$REMOTE_TARGET"; then
-        mv "$old_target" "$REMOTE_TARGET"
-        rm -rf "$restore_stage"
-        echo "ERROR: Could not restore the original package; modified package put back."
-        return 1
-    fi
-
-    rm -rf "$old_target" "$REMOTE_BACKUP" "$REMOTE_STATE"
-    echo "Original Remote Console package restored."
-    if [ -e /service/vrmlogger ]; then
-        svc -t /service/vrmlogger
-    else
-        echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."
-    fi
+    if ! remote_console_restore_original; then echo "ERROR: Original Remote Console package could not be restored."; return 1; fi
+    echo "Original Remote Console files restored in-place."
+    if [ -e /service/vrmlogger ]; then svc -t /service/vrmlogger
+    else echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."; fi
 }
 
 toggle_remote_console()
@@ -1788,21 +1695,23 @@ read -r -p "$(printf '%b' "${CYAN}${BOLD}Select an option: ${RESET}")" OPTION
 
 case "$OPTION" in
 1)
-    if battery_installed; then
+    if battery_backup_exists; then
         remove_battery
     else
-        install_battery
+        preflight_all
+        if [ "$PREFLIGHT_BATTERY" = "1" ]; then install_battery
+        else echo "ERROR: Battery Time Estimator failed pre-flight; no files changed."; fi
     fi
 ;;
 
 2)
-    if [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ]; then
+    if [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ] || sensors_backup_exists || ac_input_backup_exists || ac_loads_backup_exists || solar_backup_exists || [ -d "$REMOTE_BACKUP" ]; then
         echo
         echo "Removing installed GUI Enhancements..."
-        if sensors_installed; then remove_sensors; fi
-        if ac_input_installed || ac_loads_installed; then remove_ac; fi
-        if solar_installed; then remove_solar; fi
-        if remote_console_installed; then remove_remote_console; fi
+        if sensors_backup_exists; then remove_sensors || echo "ERROR: Sensor restoration failed; overlay retained."; fi
+        if ac_input_backup_exists || ac_loads_backup_exists; then remove_ac || echo "ERROR: AC widget restoration failed; overlay retained."; fi
+        if solar_backup_exists; then remove_solar || echo "ERROR: Solar widget restoration failed; overlay retained."; fi
+        if remote_console_installed || [ -d "$REMOTE_BACKUP" ]; then remove_remote_console || echo "ERROR: Remote Console restoration failed; overlay retained."; fi
         echo
         echo "GUI Enhancements removal pass complete."
     else
@@ -1848,16 +1757,17 @@ case "$OPTION" in
     echo
     echo "Removing all Mod Manager modifications..."
     echo
-
-    if battery_installed; then remove_battery; else echo "Battery Time Estimator not installed - skipping"; fi
-    if sensors_installed; then remove_sensors; else echo "Live Sensor Status Bar not installed - skipping"; fi
-    if ac_input_installed || ac_loads_installed; then remove_ac; else echo "AC Widget Enhancements not installed - skipping"; fi
-    if solar_installed; then remove_solar; else echo "Smaller Solar Widget not installed - skipping"; fi
-    if remote_console_installed; then remove_remote_console; else echo "Remote Console Mods not installed - skipping"; fi
-
-    # Keep the existing overlay-fs registration removal and full-uninstall
-    # warning/confirmation sequence unchanged.
-    remove_overlay_registrations
+    REMOVE_FAILED=0
+    if battery_backup_exists; then remove_battery || REMOVE_FAILED=1; else echo "Battery Time Estimator not installed - skipping"; fi
+    if sensors_backup_exists; then remove_sensors || REMOVE_FAILED=1; else echo "Live Sensor Status Bar not installed - skipping"; fi
+    if ac_input_backup_exists || ac_loads_backup_exists; then remove_ac || REMOVE_FAILED=1; else echo "AC Widget Enhancements not installed - skipping"; fi
+    if solar_backup_exists; then remove_solar || REMOVE_FAILED=1; else echo "Smaller Solar Widget not installed - skipping"; fi
+    if remote_console_installed || [ -d "$REMOTE_BACKUP" ]; then remove_remote_console || REMOVE_FAILED=1; else echo "Remote Console Mods not installed - skipping"; fi
+    if [ "$REMOVE_FAILED" -ne 0 ]; then
+        echo "ERROR: A component could not be restored; overlay registrations are retained."
+    else
+        remove_overlay_registrations || echo "ERROR: Overlay registration cleanup was incomplete."
+    fi
 ;;
 
 5)
