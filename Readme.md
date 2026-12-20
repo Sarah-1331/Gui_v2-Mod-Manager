@@ -173,29 +173,17 @@ Removing the module restores the previous Solar Widget automatically.
 
 # 📂 Supported Install Locations
 
-The installer automatically detects the correct GUI location.
+Overlay-fs is **mandatory**. The installer does not offer a direct-write or standard-filesystem fallback.
 
-Priority order:
+The Mod Manager installs overlay-fs automatically from the separate [Sarah-1331/venus-os_overlay-fs repository](https://github.com/Sarah-1331/venus-os_overlay-fs) when it is not already installed. It then registers and verifies active overlay coverage for all three Mod Manager destinations before making any GUI or systemcalc changes:
 
-### Overlay Filesystem
+- Local GUI: `/opt/victronenergy/gui-v2`
+- systemcalc: `/opt/victronenergy/dbus-systemcalc-py`
+- Remote Console: `/var/www/venus`
 
-```text
-/data/apps/overlay-fs/data/gui-v2/upper
-```
+The overlay-fs helpers manage the actual upper/work/merged directories. The Mod Manager writes through the original directory paths only after active mount verification succeeds.
 
-Recommended for persistent modifications.
-
----
-
-### Standard Venus OS
-
-```text
-/opt/victronenergy/gui-v2
-```
-
-Used automatically when Overlay-FS is unavailable.
-
-No configuration is required.
+If overlay-fs cannot be installed, enabled, mounted or verified, the installer stops. It will not continue by writing modifications to the underlying Venus OS filesystem.
 
 ---
 
@@ -244,13 +232,27 @@ Installed Mods:
 - **Install All** — installs TTG and the complete GUI Enhancements bundle. Already-installed components are skipped.
 - **Remove All** — restores TTG, all local GUI enhancements and the original Remote Console package.
 
-The installer continues to run its existing compatibility, file, permission, backup and package-checksum validations. Unsupported Venus OS versions are not modified by the Remote Console installer.
+The installer continues to run its compatibility, file, permission, backup and package-checksum validations. Unsupported Venus OS versions are not modified by the Remote Console installer.
+
+## Separate repositories
+
+The three projects remain independent:
+
+- [GUI-v2 Mod Manager](https://github.com/Sarah-1331/Gui_v2-Mod-Manager) — installer, local GUI mods, dependency checks and removal.
+- [GUI-v2 Remote Console](https://github.com/Sarah-1331/Gui_v2-Remote-Console) — separate Remote Console GUI-v2/WASM packages and firmware manifests.
+- [venus-os_overlay-fs](https://github.com/Sarah-1331/venus-os_overlay-fs) — separate overlay-fs dependency fork.
+
+The Mod Manager consumes the other two repositories; it does not merge their source code, releases or versioning.
 
 ## Overlay-fs removal safeguards
 
-Remove All also removes this Mod Manager's own overlay-fs registrations after restoring the modifications. It does **not** silently uninstall a shared overlay-fs installation.
+Remove All restores the Mod Manager modifications and removes only these three registrations:
 
-The existing warning lists other applications using overlay-fs and asks for a separate confirmation before a full overlay-fs uninstall. If that confirmation is declined, the shared overlay-fs installation and its data are preserved.
+- `gui-v2-mod-manager`
+- `gui-v2-mod-manager-systemcalc`
+- `gui-v2-mod-manager-remote-console`
+
+It leaves other applications' registrations and their shared overlay data in place. The installer lists any other registered applications and offers a separate, explicit full overlay-fs uninstall. That full uninstall disables all overlays and deletes **all shared overlay data**, including data belonging to other applications. If declined, the shared installation and data are preserved.
 
 ---
  
