@@ -227,9 +227,9 @@ Installed Mods:
   - **Stable – Stock Victron GUI-v2** from the Remote Console repository's `main` branch.
   - **Test – Development build** from `test/current-development`.
 - **Install All** — installs TTG, local GUI enhancements and the Remote Console Mod. Existing components are skipped.
-- **Remove All** — restores TTG, all local GUI enhancements and the original Remote Console files.
+- **Remove All** — restores TTG and local GUI enhancements, then removes only the Remote Console package's recorded overlay upper-layer entries.
 
-The stock Stable package is deliberately treated as a Mod Manager mod even though its contents are unmodified Victron files. It receives an install marker, channel identity, backup and checksum validation, and can be removed through the same restoration process as the Test package.
+The stock Stable package is deliberately treated as a Mod Manager mod even though its contents are unmodified Victron files. It receives an install marker, channel identity, checksum validation and an overlay upper-layer state manifest. Removing it removes only the entries created or replaced by the package, allowing the untouched Venus OS files underneath to become visible again.
 
 The installer continues to run its compatibility, file, permission, backup and package-checksum validations. Unsupported Venus OS versions are not modified by the Remote Console installer.
 
@@ -285,7 +285,7 @@ Each module can be removed independently:
 
 - **Battery Time Estimator** restores its original systemcalc file.
 - **GUI Enhancements** restores only the local touchscreen GUI files and sensor icons.
-- **Remote Console Mod** restores the original Venus OS Remote Console files in place, regardless of whether Stable or Test was installed.
+- **Remote Console Mod** removes the package's recorded files from the `/var/www/venus` overlay upper layer, regardless of whether Stable or Test was installed. The underlying Venus OS files are left untouched and become visible again. Existing upper-layer files that pre-dated the package are restored from their individual snapshots; unrelated files and other applications' overlay data are preserved.
 - **Remove All** restores every Mod Manager component and then runs the existing overlay-fs registration removal and warning/confirmation process.
 
 A full shared overlay-fs uninstall is never performed without its separate confirmation.
