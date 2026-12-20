@@ -1795,6 +1795,10 @@ PY
         echo "ERROR: Expected Remote Console overlay mounts are not both active; legacy backup retained."
         return 1
     fi
+    if [ ! -d "$REMOTE_UPPER_ROOT" ] || [ -L "$REMOTE_UPPER_ROOT" ]; then
+        echo "ERROR: Overlay upper directory is missing or unsafe; legacy backup retained."
+        return 1
+    fi
     if ! umount "$REMOTE_OVERLAY_DIR"; then
         echo "ERROR: Could not unmount /var/www/venus; legacy backup retained."
         return 1
