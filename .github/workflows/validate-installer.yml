@@ -1,6 +1,10 @@
 name: Validate Mod Manager installer
 
 on:
+  push:
+    paths:
+      - 'install.sh'
+      - '.github/workflows/validate-installer.yml'
   workflow_dispatch:
   pull_request:
     paths:
