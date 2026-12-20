@@ -1652,7 +1652,7 @@ report_install_all_summary()
             state="Skipped / not compatible"
         fi
 
-        printf "  %-29s %s\\n" "$label" "$state"
+        printf "  %-29s %s\n" "$label" "$state"
     }
 
     echo
