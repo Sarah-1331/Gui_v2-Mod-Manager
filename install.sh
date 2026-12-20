@@ -1815,7 +1815,8 @@ def metadata_equal(a, b, directory=False):
     sa, sb = a.stat(), b.stat()
     fields = (stat.S_IMODE(sa.st_mode), sa.st_uid, sa.st_gid, sa.st_mtime_ns)
     other = (stat.S_IMODE(sb.st_mode), sb.st_uid, sb.st_gid, sb.st_mtime_ns)
-    return fields == other and attrs(a) == attrs(b)
+    xattrs_a, xattrs_b = attrs(a), attrs(b)
+    return fields == other and xattrs_a is not None and xattrs_a == xattrs_b
 try:
     if not upper.exists():
         raise ValueError("legacy upper gui-v2 directory is missing")
