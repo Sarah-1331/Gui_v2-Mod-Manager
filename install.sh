@@ -1333,7 +1333,7 @@ remote_console_version()
 remote_console_package_details()
 {
     local version="$1"
-    local index_file manifest_file manifest_path encoded_path manifest_url details
+    local index_file manifest_file manifest_path encoded_path manifest_url details checksum_file
 
     index_file="/tmp/gui-v2-remote-console-versions.json"
     manifest_file="/tmp/gui-v2-remote-console-manifest.json"
@@ -1385,15 +1385,21 @@ try:
     package = manifest["package"]
     url = package["url"]
     filename = package["filename"]
-    checksum = package["sha256"]
+    checksum = package.get("sha256", "")
+    checksum_url = package.get("sha256_url", "")
     prefix = "https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/"
     if not isinstance(url, str) or not url.startswith(prefix):
         raise ValueError("Package URL is outside the trusted Remote Console releases")
     if not isinstance(filename, str) or filename != os.path.basename(filename) or not filename.endswith(".tar.gz"):
         raise ValueError("Package filename is invalid")
-    if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+    if checksum_url:
+        if not isinstance(checksum_url, str) or not checksum_url.startswith(prefix):
+            raise ValueError("Package checksum URL is outside the trusted Remote Console releases")
+        if checksum:
+            raise ValueError("Manifest must use either a fixed SHA-256 or a checksum URL, not both")
+    elif not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
         raise ValueError("Package SHA-256 is invalid")
-    print(url + "|" + checksum.lower() + "|" + filename)
+    print(url + "|" + checksum.lower() + "|" + filename + "|" + checksum_url)
 except Exception as exc:
     print("ERROR: " + str(exc), file=sys.stderr)
     sys.exit(1)
@@ -1422,7 +1428,7 @@ remote_console_channel()
 
 install_remote_console()
 {
-    local version url checksum archive package_details filename required_file channel_choice
+    local version url checksum archive package_details filename required_file channel_choice checksum_url checksum_file
     version="$(remote_console_version)" || { echo "Remote Console package not changed: unsupported Venus OS version."; return 1; }
     if remote_console_installed; then echo "Remote Console Mod is already installed ($(remote_console_channel))."; return 0; fi
     echo
@@ -1458,8 +1464,23 @@ install_remote_console()
     done
 
     package_details="$(remote_console_package_details "$version")" || return 1
-    IFS='|' read -r url checksum filename <<< "$package_details"
-    [ -n "$url" ] && [ -n "$checksum" ] && [ -n "$filename" ] || { echo "ERROR: Package selection failed."; return 1; }
+    IFS='|' read -r url checksum filename checksum_url <<< "$package_details"
+    [ -n "$url" ] && [ -n "$filename" ] || { echo "ERROR: Package selection failed."; return 1; }
+    if [ -n "$checksum_url" ]; then
+        checksum_file="/tmp/remote-console-package.sha256"
+        rm -f "$checksum_file"
+        if ! wget -q -O "$checksum_file" "$checksum_url"; then
+            rm -f "$checksum_file"
+            echo "ERROR: Could not retrieve the package checksum."
+            return 1
+        fi
+        checksum="$(awk 'NR == 1 {print $1}' "$checksum_file")"
+        rm -f "$checksum_file"
+    fi
+    case "$checksum" in
+        *[!0-9a-fA-F]*|'') echo "ERROR: Package SHA-256 is invalid."; return 1 ;;
+    esac
+    [ "${#checksum}" -eq 64 ] || { echo "ERROR: Package SHA-256 has an invalid length."; return 1; }
 
     archive="/tmp/$filename"; rm -f "$archive"; rm -rf "$REMOTE_STAGE"
     mkdir -p "$REMOTE_STAGE" || return 1
