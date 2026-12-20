@@ -1431,9 +1431,9 @@ remote_console_version()
     local version_file version
     for version_file in /opt/victronenergy/version /etc/venus/version; do
         [ -r "$version_file" ] || continue
-        version="$(sed -n 's/.*\\(3\\.[0-9][0-9]*\\).*/\\1/p' "$version_file" | head -n 1)"
+        version="$(sed -n 's/.*\(3\.[0-9][0-9]*\).*/\1/p' "$version_file" | head -n 1)"
         if [ -n "$version" ]; then
-            printf '%s\\n' "$version"
+            printf '%s\n' "$version"
             return 0
         fi
     done
@@ -1518,7 +1518,7 @@ PY
     }
 
     rm -f "$index_file" "$manifest_file"
-    printf '%s\\n' "$details"
+    printf '%s\n' "$details"
 }
 
 remote_console_installed()
