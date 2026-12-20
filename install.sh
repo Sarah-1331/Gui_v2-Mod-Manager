@@ -1433,16 +1433,17 @@ PY
     # Record only paths added by this package; original files are restored
     # from backup and unrelated files are not removed.
     if ! python3 - "$REMOTE_STAGE" "$REMOTE_BACKUP" "$REMOTE_ADDED_MANIFEST" <<'PY'
-import json, pathlib, sys
+import hashlib, json, pathlib, sys
 stage, backup, output = map(pathlib.Path, sys.argv[1:4])
-files, directories = [], []
+files, directories = {}, []
 for item in sorted(stage.rglob("*")):
     rel = item.relative_to(stage); original = backup / rel
     if item.is_symlink(): raise SystemExit(f"Unexpected staged symlink: {rel}")
     if item.is_dir():
         if not original.exists(): directories.append(rel.as_posix())
     elif item.is_file():
-        if not original.exists(): files.append(rel.as_posix())
+        if not original.exists():
+            files[rel.as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
     else: raise SystemExit(f"Unsupported staged object: {rel}")
 output.write_text(json.dumps({"files": files, "directories": directories}), encoding="utf-8")
 PY
@@ -1466,21 +1467,29 @@ remote_console_restore_original()
     [ -d "$REMOTE_BACKUP" ] || { echo "ERROR: Original Remote Console backup is missing."; return 1; }
     if [ -f "$REMOTE_ADDED_MANIFEST" ]; then
         if ! python3 - "$REMOTE_TARGET" "$REMOTE_ADDED_MANIFEST" <<'PY'
-import json, pathlib, sys
-root = pathlib.Path(sys.argv[1])
+import hashlib, json, pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
 try:
     data = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
     def safe(value):
         rel = pathlib.PurePosixPath(value)
         if rel.is_absolute() or not rel.parts or any(p in ("", ".", "..") for p in rel.parts):
             raise ValueError(f"unsafe recorded path: {value}")
-        return root.joinpath(*rel.parts)
-    for value in sorted(data.get("files", []), reverse=True):
+        current = root
+        for part in rel.parts[:-1]:
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f"symlink parent blocks safe removal: {value}")
+        return current / rel.parts[-1]
+    for value, expected in sorted(data.get("files", {}).items(), reverse=True):
         path = safe(value)
-        if path.is_file() or path.is_symlink(): path.unlink()
+        if path.is_symlink():
+            path.unlink()
+        elif path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected:
+            path.unlink()
     for value in sorted(data.get("directories", []), key=lambda x: x.count("/"), reverse=True):
         path = safe(value)
-        if path.is_dir():
+        if path.is_dir() and not path.is_symlink():
             try: path.rmdir()
             except OSError: pass
 except Exception as exc:
