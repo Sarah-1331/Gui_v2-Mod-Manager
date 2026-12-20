@@ -1304,7 +1304,9 @@ REMOTE_STAGE="$REMOTE_STATE/stage"
 REMOTE_ADDED_MANIFEST="$REMOTE_STATE/added-paths.json"
 REMOTE_MARKER=".gui-v2-mod-manager-remote-console"
 
-REMOTE_MANIFEST_ROOT="https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/main"
+REMOTE_MANIFEST_ROOT=""
+REMOTE_CHANNEL_NAME=""
+REMOTE_CHANNEL_BRANCH=""
 
 remote_console_version()
 {
@@ -1408,8 +1410,29 @@ remote_console_installed()
 
 install_remote_console()
 {
-    local version url checksum archive package_details filename required_file
+    local version url checksum archive package_details filename required_file channel_choice
     version="$(remote_console_version)" || { echo "Remote Console package not changed: unsupported Venus OS version."; return 1; }
+    echo
+    echo "Choose the Remote Console Mod channel:"
+    echo "  1) Stable - Stock Victron GUI-v2 (main)"
+    echo "  2) Test - Development build (test/current-development)"
+    read -r -p "Select channel [1/2, default 1]: " channel_choice
+    case "$channel_choice" in
+        ""|1)
+            REMOTE_CHANNEL_NAME="Stable - Stock"
+            REMOTE_CHANNEL_BRANCH="main"
+            ;;
+        2)
+            REMOTE_CHANNEL_NAME="Test - Development"
+            REMOTE_CHANNEL_BRANCH="test/current-development"
+            ;;
+        *)
+            echo "Remote Console installation cancelled; no files changed."
+            return 1
+            ;;
+    esac
+    REMOTE_MANIFEST_ROOT="https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/$REMOTE_CHANNEL_BRANCH"
+    echo "Selected: $REMOTE_CHANNEL_NAME"
     if remote_console_installed; then echo "Remote Console modifications are already installed."; return 0; fi
     if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then echo "ERROR: Remote Console overlay is not active; refusing to write."; return 1; fi
     if [ ! -d "$REMOTE_TARGET" ] || [ -L "$REMOTE_TARGET" ]; then
