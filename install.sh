@@ -1689,7 +1689,11 @@ try:
             elif path.is_file():
                 expected = state.get("installed_sha256")
                 actual = hashlib.sha256(path.read_bytes()).hexdigest()
-                if not force and expected and actual != expected:
+                already_restored = False
+                if before == "file":
+                    saved = backup / pathlib.PurePosixPath(value)
+                    already_restored = actual == hashlib.sha256(saved.read_bytes()).hexdigest()
+                if not force and expected and actual != expected and not already_restored:
                     raise ValueError(f"file changed since installation; preserving it: {value}")
             else:
                 raise ValueError(f"unexpected object at {value}")
@@ -1701,6 +1705,8 @@ try:
             if path.exists() and path.is_dir():
                 raise ValueError(f"cannot restore file over directory: {value}")
             saved = backup / pathlib.PurePosixPath(value)
+            if path.is_file() and hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256(saved.read_bytes()).digest():
+                continue
             path.parent.mkdir(parents=True, exist_ok=True)
             temp = path.with_name(path.name + ".gvm-restore-tmp")
             if temp.exists() or temp.is_symlink():
