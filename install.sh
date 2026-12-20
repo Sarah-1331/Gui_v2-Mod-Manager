@@ -272,36 +272,57 @@ restore_file()
 # Mod detection
 # ============================================================
 
-battery_installed()
+battery_backup_exists()
 {
-    compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null &&
-        grep -qF "ttg = self._dbusmonitor.get_value" "$SYSTEMCALC"
+    compgen -G "$SYSTEMCALC.bak-ttg-*" > /dev/null
 }
 
+battery_installed()
+{
+    battery_backup_exists && grep -qF "ttg = self._dbusmonitor.get_value" "$SYSTEMCALC"
+}
+
+
+sensors_backup_exists()
+{
+    compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null
+}
 
 sensors_installed()
 {
-    compgen -G "$STATUSBAR_LANDSCAPE.bak-sensors-*" > /dev/null &&
-        grep -qF "id: liveSensorRow" "$STATUSBAR_LANDSCAPE"
+    sensors_backup_exists && grep -qF "id: liveSensorRow" "$STATUSBAR_LANDSCAPE"
 }
 
+
+ac_input_backup_exists()
+{
+    compgen -G "$ACINPUT.bak-ac-*" > /dev/null
+}
 
 ac_input_installed()
 {
-    compgen -G "$ACINPUT.bak-ac-*" > /dev/null &&
-        grep -qF "id: liveValuesArea" "$ACINPUT"
+    ac_input_backup_exists && grep -qF "id: liveValuesArea" "$ACINPUT"
 }
 
 
+ac_loads_backup_exists()
+{
+    compgen -G "$ACLOADS.bak-ac-*" > /dev/null
+}
+
 ac_loads_installed()
 {
-    compgen -G "$ACLOADS.bak-ac-*" > /dev/null &&
-        grep -qF "id: contentRoot" "$ACLOADS"
+    ac_loads_backup_exists && grep -qF "id: contentRoot" "$ACLOADS"
+}
+
+solar_backup_exists()
+{
+    compgen -G "$SOLAR.bak-solar-*" > /dev/null
 }
 
 solar_installed()
 {
-    compgen -G "$SOLAR.bak-solar-*" > /dev/null &&
+    solar_backup_exists &&
         grep -qF "preferredSize: VenusOS.OverviewWidget_PreferredSize_Any" "$SOLAR" &&
         ! grep -qF "_showPhases || _canShowGraph" "$SOLAR"
 }
@@ -822,8 +843,9 @@ install_sensors()
 
     if ! backup_file "$STATUSBAR_LANDSCAPE" "sensors"; then return 1; fi
     if ! install_sensor_icons; then
-        echo "ERROR: Sensor icon installation failed; restoring status bar backup."
+        echo "ERROR: Sensor icon installation failed; restoring status bar and icon files."
         restore_file "$STATUSBAR_LANDSCAPE" "sensors"
+        remove_sensor_icons
         return 1
     fi
     if ! python3 - "$STATUSBAR_LANDSCAPE" <<'PY'
@@ -1551,9 +1573,14 @@ PY
     return 0
 }
 
+remote_console_backup_exists()
+{
+    [ -d "$REMOTE_BACKUP" ] && [ -f "$REMOTE_ADDED_MANIFEST" ]
+}
+
 remove_remote_console()
 {
-    if ! remote_console_installed; then echo "Remote Console modifications are not marked as installed."; return 0; fi
+    if ! remote_console_installed && [ ! -d "$REMOTE_BACKUP" ]; then echo "Remote Console modifications are not installed."; return 0; fi
     if ! overlay_path_is_active "$REMOTE_OVERLAY_DIR"; then
         echo "ERROR: Remote Console overlay is not active; refusing to restore through an unverified path."; return 1
     fi
@@ -1668,7 +1695,7 @@ read -r -p "$(printf '%b' "${CYAN}${BOLD}Select an option: ${RESET}")" OPTION
 
 case "$OPTION" in
 1)
-    if battery_installed; then
+    if battery_backup_exists; then
         remove_battery
     else
         preflight_all
@@ -1731,11 +1758,11 @@ case "$OPTION" in
     echo "Removing all Mod Manager modifications..."
     echo
     REMOVE_FAILED=0
-    if battery_installed; then remove_battery || REMOVE_FAILED=1; else echo "Battery Time Estimator not installed - skipping"; fi
-    if sensors_installed; then remove_sensors || REMOVE_FAILED=1; else echo "Live Sensor Status Bar not installed - skipping"; fi
-    if ac_input_installed || ac_loads_installed; then remove_ac || REMOVE_FAILED=1; else echo "AC Widget Enhancements not installed - skipping"; fi
-    if solar_installed; then remove_solar || REMOVE_FAILED=1; else echo "Smaller Solar Widget not installed - skipping"; fi
-    if remote_console_installed; then remove_remote_console || REMOVE_FAILED=1; else echo "Remote Console Mods not installed - skipping"; fi
+    if battery_backup_exists; then remove_battery || REMOVE_FAILED=1; else echo "Battery Time Estimator not installed - skipping"; fi
+    if sensors_backup_exists; then remove_sensors || REMOVE_FAILED=1; else echo "Live Sensor Status Bar not installed - skipping"; fi
+    if ac_input_backup_exists || ac_loads_backup_exists; then remove_ac || REMOVE_FAILED=1; else echo "AC Widget Enhancements not installed - skipping"; fi
+    if solar_backup_exists; then remove_solar || REMOVE_FAILED=1; else echo "Smaller Solar Widget not installed - skipping"; fi
+    if remote_console_installed || [ -d "$REMOTE_BACKUP" ]; then remove_remote_console || REMOVE_FAILED=1; else echo "Remote Console Mods not installed - skipping"; fi
     if [ "$REMOVE_FAILED" -ne 0 ]; then
         echo "ERROR: A component could not be restored; overlay registrations are retained."
     else
