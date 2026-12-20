@@ -1,14 +1,14 @@
 #!/bin/bash
 #
 # Venus OS GUI v2 Mod Manager
-# Battery / Sensor / AC Enhancements
+# GUI Enhancements / Remote Console bundle management
 #
-# Version 1.15
+# Version 1.16
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.15"
+MOD_VERSION="1.16"
 
 # ============================================================
 # Terminal colours
@@ -1635,186 +1635,120 @@ toggle_remote_console()
 echo "Installed Mods:"
 echo
 
-
 if battery_installed; then
-	echo "1) Battery Time Estimator        ✅ Installed"
+    echo "1) Battery Time Estimator (TTG)  ✅ Installed"
 else
-	echo "1) Battery Time Estimator        ❌ Not Installed"
+    echo "1) Battery Time Estimator (TTG)  ❌ Not Installed"
 fi
 
+GUI_ENHANCEMENTS_INSTALLED=0
+GUI_ENHANCEMENTS_COUNT=0
+for MOD_CHECK in "$(sensors_installed && echo sensors)" "$(ac_input_installed || ac_loads_installed && echo ac)" "$(solar_installed && echo solar)"; do
+    [ -n "$MOD_CHECK" ] && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
+done
+if sensors_installed; then GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 0)); fi
+# Count each feature explicitly so a partially installed bundle is visible.
+GUI_ENHANCEMENTS_COUNT=0
+sensors_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
+if ac_input_installed || ac_loads_installed; then GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1)); fi
+solar_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 
-if sensors_installed; then
-	echo "2) Live Sensor Status Bar        ✅ Installed"
+if [ "$GUI_ENHANCEMENTS_COUNT" -eq 3 ]; then
+    echo "2) GUI Enhancements              ✅ Installed"
+elif [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ]; then
+    echo "2) GUI Enhancements              ⚠ Partially Installed ($GUI_ENHANCEMENTS_COUNT/3)"
 else
-	echo "2) Live Sensor Status Bar        ❌ Not Installed"
-fi
-
-
-if ac_input_installed || ac_loads_installed; then
-	echo "3) AC Widget Enhancements        ✅ Installed"
-else
-	echo "3) AC Widget Enhancements        ❌ Not Installed"
-fi
-
-if solar_installed; then
-	echo "4) Smaller Solar Widget          ✅ Installed"
-else
-	echo "4) Smaller Solar Widget          ❌ Not Installed"
+    echo "2) GUI Enhancements              ❌ Not Installed"
 fi
 
 if remote_console_installed; then
-	echo "5) Remote Console Mods           ✅ Installed"
+    echo "3) Remote Console Mods           ✅ Installed"
 else
-	echo "5) Remote Console Mods           ❌ Not Installed"
+    echo "3) Remote Console Mods           ❌ Not Installed"
 fi
 
 echo
 echo "--------------------------------------"
-echo "6) Install All (Local GUI Mods)"
-echo "7) Remove All (Local GUI Mods)"
-echo "8) Exit"
+echo "4) Install All"
+echo "5) Remove All"
+echo "6) Exit"
 echo
 
-
-read -p "$(printf '%b' "${CYAN}${BOLD}Select an option: ${RESET}")" OPTION
-
-
+read -r -p "$(printf '%b' "${CYAN}${BOLD}Select an option: ${RESET}")" OPTION
 
 case "$OPTION" in
-
-
 1)
-
-	if battery_installed; then
-
-		remove_battery
-
-	else
-
-		install_battery
-
-	fi
-
+    if battery_installed; then
+        remove_battery
+    else
+        install_battery
+    fi
 ;;
-
 
 2)
-
-	if sensors_installed; then
-
-		remove_sensors
-
-	else
-
-		install_sensors
-
-	fi
-
+    if [ "$GUI_ENHANCEMENTS_COUNT" -eq 3 ]; then
+        echo
+        echo "Removing GUI Enhancements..."
+        remove_sensors
+        remove_ac
+        remove_solar
+    else
+        preflight_all
+        echo "Installing GUI Enhancements that passed pre-flight..."
+        if [ "$PREFLIGHT_SENSORS" = "1" ]; then install_sensors; fi
+        if [ "$PREFLIGHT_AC_INPUT" = "1" ] || [ "$PREFLIGHT_AC_LOADS" = "1" ]; then install_ac; fi
+        if [ "$PREFLIGHT_SOLAR" = "1" ]; then install_solar; fi
+        echo
+        echo "GUI Enhancements installation pass complete."
+        report_preflight_skips
+    fi
 ;;
-
 
 3)
-
-	if ac_input_installed || ac_loads_installed; then
-
-		remove_ac
-
-	else
-
-        preflight_all
-		install_ac
-
-	fi
-
+    toggle_remote_console
 ;;
-
-
 
 4)
-
-	if solar_installed; then
-
-		remove_solar
-
-	else
-
-		install_solar
-
-	fi
-
-;;
-
-
-5)
-
-    toggle_remote_console
-
-;;
-
-6)
-
     preflight_all
-    echo "Installing mods that passed pre-flight..."
+    echo "Installing all supported mods and packages..."
     if [ "$PREFLIGHT_BATTERY" = "1" ]; then install_battery; fi
     if [ "$PREFLIGHT_SENSORS" = "1" ]; then install_sensors; fi
     if [ "$PREFLIGHT_AC_INPUT" = "1" ] || [ "$PREFLIGHT_AC_LOADS" = "1" ]; then install_ac; fi
     if [ "$PREFLIGHT_SOLAR" = "1" ]; then install_solar; fi
+    if ! remote_console_installed; then
+        install_remote_console
+    else
+        echo "Remote Console Mods already installed - skipping."
+    fi
     echo
-    echo "Installation pass complete."
+    echo "Install All pass complete."
     report_preflight_skips
-
 ;;
 
+5)
+    echo
+    echo "Removing all Mod Manager modifications..."
+    echo
 
-7)
+    if battery_installed; then remove_battery; else echo "Battery Time Estimator not installed - skipping"; fi
+    if sensors_installed; then remove_sensors; else echo "Live Sensor Status Bar not installed - skipping"; fi
+    if ac_input_installed || ac_loads_installed; then remove_ac; else echo "AC Widget Enhancements not installed - skipping"; fi
+    if solar_installed; then remove_solar; else echo "Smaller Solar Widget not installed - skipping"; fi
+    if remote_console_installed; then remove_remote_console; else echo "Remote Console Mods not installed - skipping"; fi
 
-	echo
-	echo "Removing all local GUI mods..."
-	echo
-
-	if battery_installed; then
-		remove_battery
-	else
-		echo "Battery Time Estimator not installed - skipping"
-	fi
-
-	if sensors_installed; then
-		remove_sensors
-	else
-		echo "Live Sensor Status Bar not installed - skipping"
-	fi
-
-	if ac_input_installed || ac_loads_installed; then
-		remove_ac
-	else
-		echo "AC Widget Enhancements not installed - skipping"
-	fi
-
-	if solar_installed; then
-		remove_solar
-	else
-		echo "Smaller Solar Widget not installed - skipping"
-	fi
-
+    # Keep the existing overlay-fs registration removal and full-uninstall
+    # warning/confirmation sequence unchanged.
     remove_overlay_registrations
-
 ;;
 
-
-8)
-
-	echo "Exit"
-	exit 0
-
+6)
+    echo "Exit"
+    exit 0
 ;;
-
 
 *)
-
-	echo "Invalid option"
-
+    echo "Invalid option"
 ;;
-
 esac
 
 
