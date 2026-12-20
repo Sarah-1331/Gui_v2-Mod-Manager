@@ -1408,7 +1408,7 @@ PY
 
 remote_console_installed()
 {
-    [ -f "$REMOTE_TARGET/$REMOTE_MARKER" ]
+    [ -f "$REMOTE_TARGET/$REMOTE_MARKER" ] || [ -f "$REMOTE_UPPER_MANIFEST" ] || [ -d "$REMOTE_BACKUP" ]
 }
 
 remote_console_channel()
