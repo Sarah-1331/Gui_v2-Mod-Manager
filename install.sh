@@ -1641,22 +1641,18 @@ else
     echo "1) Battery Time Estimator (TTG)  ❌ Not Installed"
 fi
 
-GUI_ENHANCEMENTS_INSTALLED=0
-GUI_ENHANCEMENTS_COUNT=0
-for MOD_CHECK in "$(sensors_installed && echo sensors)" "$(ac_input_installed || ac_loads_installed && echo ac)" "$(solar_installed && echo solar)"; do
-    [ -n "$MOD_CHECK" ] && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
-done
-if sensors_installed; then GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 0)); fi
-# Count each feature explicitly so a partially installed bundle is visible.
+# Treat AC Input and AC Loads as separate checks: the bundle is complete
+# only when both widgets, the sensor bar and the smaller Solar widget are present.
 GUI_ENHANCEMENTS_COUNT=0
 sensors_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
-if ac_input_installed || ac_loads_installed; then GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1)); fi
+ac_input_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
+ac_loads_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 solar_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 
-if [ "$GUI_ENHANCEMENTS_COUNT" -eq 3 ]; then
+if [ "$GUI_ENHANCEMENTS_COUNT" -eq 4 ]; then
     echo "2) GUI Enhancements              ✅ Installed"
 elif [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ]; then
-    echo "2) GUI Enhancements              ⚠ Partially Installed ($GUI_ENHANCEMENTS_COUNT/3)"
+    echo "2) GUI Enhancements              ⚠ Partially Installed ($GUI_ENHANCEMENTS_COUNT/4)"
 else
     echo "2) GUI Enhancements              ❌ Not Installed"
 fi
@@ -1686,7 +1682,7 @@ case "$OPTION" in
 ;;
 
 2)
-    if [ "$GUI_ENHANCEMENTS_COUNT" -eq 3 ]; then
+    if [ "$GUI_ENHANCEMENTS_COUNT" -eq 4 ]; then
         echo
         echo "Removing GUI Enhancements..."
         remove_sensors
