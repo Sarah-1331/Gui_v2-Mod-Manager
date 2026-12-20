@@ -1656,6 +1656,9 @@ elif [ "$GUI_ENHANCEMENTS_COUNT" -gt 0 ]; then
 else
     echo "2) GUI Enhancements              ❌ Not Installed"
 fi
+echo "   - Smaller Solar Widget"
+echo "   - AC Input / Output Enhancements"
+echo "   - Live Sensor Status Bar"
 
 if remote_console_installed; then
     echo "3) Remote Console Mods           ✅ Installed"
