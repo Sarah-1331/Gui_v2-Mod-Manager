@@ -1408,6 +1408,13 @@ remote_console_installed()
     [ -f "$REMOTE_TARGET/$REMOTE_MARKER" ]
 }
 
+remote_console_channel()
+{
+    if remote_console_installed; then
+        sed -n 's/^Channel: //p' "$REMOTE_TARGET/$REMOTE_MARKER" | sed -n '1p'
+    fi
+}
+
 install_remote_console()
 {
     local version url checksum archive package_details filename required_file channel_choice
@@ -1498,7 +1505,7 @@ PY
         rm -rf "$REMOTE_STAGE"; echo "ERROR: Package validation failed."; return 1
     fi
 
-    printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\n' "$version" > "$REMOTE_STAGE/$REMOTE_MARKER"
+    printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\nChannel: %s\nBranch: %s\n' "$version" "$REMOTE_CHANNEL_NAME" "$REMOTE_CHANNEL_BRANCH" > "$REMOTE_STAGE/$REMOTE_MARKER"
     mkdir -p "$REMOTE_STATE" "$REMOTE_BACKUP" || return 1
     if ! cp -a "$REMOTE_TARGET/." "$REMOTE_BACKUP/"; then
         rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"; echo "ERROR: Could not back up original Remote Console files."; return 1
@@ -1707,6 +1714,10 @@ ac_input_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 ac_loads_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 solar_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
 remote_console_installed && GUI_ENHANCEMENTS_COUNT=$((GUI_ENHANCEMENTS_COUNT + 1))
+if remote_console_installed; then
+    REMOTE_INSTALLED_CHANNEL="$(remote_console_channel)"
+    [ -n "$REMOTE_INSTALLED_CHANNEL" ] && echo "   - Remote Console Mod: $REMOTE_INSTALLED_CHANNEL"
+fi
 
 if [ "$GUI_ENHANCEMENTS_COUNT" -eq 5 ]; then
     echo "2) GUI Enhancements              ✅ Installed"
