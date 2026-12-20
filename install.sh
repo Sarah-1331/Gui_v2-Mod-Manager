@@ -1413,6 +1413,211 @@ remove_overlay_registrations()
     fi
 }
 
+
+# ============================================================
+# Remote Console all-in-one package (separate from local GUI mods)
+# ============================================================
+
+REMOTE_TARGET="/var/www/venus/gui-v2"
+REMOTE_STATE="/data/gui-v2-mod-manager/remote-console"
+REMOTE_BACKUP="$REMOTE_STATE/original"
+REMOTE_STAGE="$REMOTE_TARGET.mod-manager-stage"
+REMOTE_MARKER=".gui-v2-mod-manager-remote-console"
+
+remote_console_version()
+{
+    local version_file version
+    for version_file in /opt/victronenergy/version /etc/venus/version; do
+        [ -r "$version_file" ] || continue
+        version="$(cat "$version_file" 2>/dev/null)"
+        case "$version" in
+            *3.85*) echo "3.85"; return 0 ;;
+            *3.86*) echo "3.86"; return 0 ;;
+        esac
+    done
+    return 1
+}
+
+remote_console_installed()
+{
+    [ -f "$REMOTE_TARGET/$REMOTE_MARKER" ]
+}
+
+install_remote_console()
+{
+    local version url checksum archive old_target
+    version="$(remote_console_version)" || {
+        echo "Remote Console package not changed: Venus OS version is unsupported."
+        return 1
+    }
+
+    if remote_console_installed; then
+        echo "Remote Console modifications are already installed."
+        return 0
+    fi
+
+    if [ ! -d "$REMOTE_TARGET" ]; then
+        echo "ERROR: Remote Console directory not found: $REMOTE_TARGET"
+        return 1
+    fi
+
+    if [ -e "$REMOTE_BACKUP" ]; then
+        echo "ERROR: A previous Remote Console backup already exists."
+        echo "Refusing to overwrite it. Check $REMOTE_STATE before continuing."
+        return 1
+    fi
+
+    case "$version" in
+        3.85)
+            url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-516bdc7e0aefe22abec22ef8b47b206e9d2ef85c/remote-console-gui-v2-ac-widgets-ttyS4-v385.tar.gz"
+            checksum="3cc6fd65468a7c89c12c033cabd6eb7ab150b93b73dffd2692cf4354f2315777"
+            ;;
+        3.86)
+            url="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/ac-widgets-v386-a3675adffb6c24917d743364a5fd631256b26d87/remote-console-gui-v2-ac-widgets-ttyS4-v386.tar.gz"
+            checksum="a98c1bcc8ed595411948327fd75fa4f40417b5a286a47fd97ca83f2a8dac1b56"
+            ;;
+    esac
+
+    for command_name in wget sha256sum tar gzip; do
+        if ! command -v "$command_name" >/dev/null 2>&1; then
+            echo "ERROR: Required command '$command_name' is unavailable."
+            return 1
+        fi
+    done
+
+    archive="/tmp/remote-console-gui-v2-v$version.tar.gz"
+    rm -f "$archive"
+    rm -rf "$REMOTE_STAGE"
+    mkdir -p "$REMOTE_STATE" || return 1
+
+    echo "Downloading Remote Console package for Venus OS $version..."
+    if ! wget -O "$archive" "$url"; then
+        rm -f "$archive"
+        echo "ERROR: Remote Console download failed."
+        return 1
+    fi
+
+    if [ "$(sha256sum "$archive" | awk '{print $1}')" != "$checksum" ]; then
+        rm -f "$archive"
+        echo "ERROR: Remote Console package checksum does not match."
+        return 1
+    fi
+
+    if ! gzip -t "$archive" || ! tar -tzf "$archive" >/dev/null 2>&1; then
+        rm -f "$archive"
+        echo "ERROR: Remote Console package is not a valid archive."
+        return 1
+    fi
+
+    mkdir -p "$REMOTE_STAGE" || return 1
+    if ! tar -xzf "$archive" -C "$REMOTE_STAGE"; then
+        rm -rf "$REMOTE_STAGE"
+        rm -f "$archive"
+        echo "ERROR: Could not extract Remote Console package."
+        return 1
+    fi
+    rm -f "$archive"
+
+    for required_file in index.html venus-gui-v2.js qtloader.js venus-gui-v2.wasm.gz venus-gui-v2.wasm.sha256; do
+        if [ ! -s "$REMOTE_STAGE/$required_file" ]; then
+            rm -rf "$REMOTE_STAGE"
+            echo "ERROR: Remote Console package is missing $required_file."
+            return 1
+        fi
+    done
+    if [ ! -d "$REMOTE_STAGE/icons" ] || ! gzip -t "$REMOTE_STAGE/venus-gui-v2.wasm.gz"; then
+        rm -rf "$REMOTE_STAGE"
+        echo "ERROR: Remote Console package validation failed."
+        return 1
+    fi
+
+    printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\n' "$version" > "$REMOTE_STAGE/$REMOTE_MARKER"
+
+    # Preserve the original Remote Console package independently of local GUI mods.
+    if ! cp -a "$REMOTE_TARGET" "$REMOTE_BACKUP"; then
+        rm -rf "$REMOTE_STAGE" "$REMOTE_BACKUP"
+        echo "ERROR: Could not back up the original Remote Console package."
+        return 1
+    fi
+
+    old_target="$REMOTE_TARGET.mod-manager-old"
+    rm -rf "$old_target"
+    if ! mv "$REMOTE_TARGET" "$old_target"; then
+        rm -rf "$REMOTE_STAGE" "$REMOTE_BACKUP"
+        echo "ERROR: Could not stage the current Remote Console package."
+        return 1
+    fi
+    if ! mv "$REMOTE_STAGE" "$REMOTE_TARGET"; then
+        mv "$old_target" "$REMOTE_TARGET"
+        rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE"
+        echo "ERROR: Could not install Remote Console package; original restored."
+        return 1
+    fi
+
+    rm -rf "$old_target"
+    echo "Remote Console modifications for Venus OS $version installed."
+    echo "Local touchscreen GUI and local Mod Manager selections were not changed."
+    if [ -e /service/vrmlogger ]; then
+        svc -t /service/vrmlogger
+    else
+        echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."
+    fi
+}
+
+remove_remote_console()
+{
+    local restore_stage old_target
+    if ! remote_console_installed; then
+        echo "Remote Console modifications are not marked as installed."
+        echo "No files were changed."
+        return 0
+    fi
+    if [ ! -d "$REMOTE_BACKUP" ]; then
+        echo "ERROR: Original Remote Console backup is missing."
+        echo "No files were changed."
+        return 1
+    fi
+
+    restore_stage="$REMOTE_TARGET.mod-manager-restore"
+    old_target="$REMOTE_TARGET.mod-manager-removing"
+    rm -rf "$restore_stage" "$old_target"
+
+    if ! cp -a "$REMOTE_BACKUP" "$restore_stage"; then
+        rm -rf "$restore_stage"
+        echo "ERROR: Could not prepare the original Remote Console package."
+        return 1
+    fi
+    if ! mv "$REMOTE_TARGET" "$old_target"; then
+        rm -rf "$restore_stage"
+        echo "ERROR: Could not stage the modified Remote Console package."
+        return 1
+    fi
+    if ! mv "$restore_stage" "$REMOTE_TARGET"; then
+        mv "$old_target" "$REMOTE_TARGET"
+        rm -rf "$restore_stage"
+        echo "ERROR: Could not restore the original package; modified package put back."
+        return 1
+    fi
+
+    rm -rf "$old_target" "$REMOTE_BACKUP" "$REMOTE_STATE"
+    echo "Original Remote Console package restored."
+    echo "Local touchscreen GUI and local Mod Manager selections were not changed."
+    if [ -e /service/vrmlogger ]; then
+        svc -t /service/vrmlogger
+    else
+        echo "WARNING: /service/vrmlogger not found; reload Remote Console manually."
+    fi
+}
+
+toggle_remote_console()
+{
+    if remote_console_installed; then
+        remove_remote_console
+    else
+        install_remote_console
+    fi
+}
+
 # ============================================================
 # Status Display
 # ============================================================
@@ -1454,7 +1659,8 @@ echo
 echo "--------------------------------------"
 echo "5) Install All"
 echo "6) Remove All"
-echo "7) Exit"
+echo "7) Remote Console Mods (Install / Remove)"
+echo "8) Exit"
 echo
 
 
@@ -1578,6 +1784,12 @@ case "$OPTION" in
 
 
 7)
+
+    toggle_remote_console
+
+;;
+
+8)
 
 	echo "Exit"
 	exit 0
