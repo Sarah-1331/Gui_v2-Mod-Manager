@@ -277,15 +277,16 @@ Your original GUI files are never modified without first creating a backup.
 
 # 🔄 Removing Mods
 
-Each module can be removed independently.
+Battery Time Estimator (TTG) and Remote Console Mods can be removed independently. The three local GUI enhancements are managed together through **GUI Enhancements**.
 
-Removing a module will:
+Removing modifications will:
 
-* Restore the latest backup
-* Remove any associated resources, such as SVG icons
-* Restart the GUI when required
+* Restore the original files from their backups
+* Restore the original Remote Console package when selected
+* Remove associated resources, such as the custom sensor SVG icons
+* Restart the relevant services when required
 
-No manual cleanup is required.
+**Remove All** performs this restoration for every Mod Manager component, then runs the existing overlay-fs registration removal and warning/confirmation process. A full shared overlay-fs uninstall is never performed without its separate confirmation.
 
 ---
 
