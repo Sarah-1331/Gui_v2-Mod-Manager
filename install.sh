@@ -1782,7 +1782,93 @@ PY
         echo "WARNING: Legacy install has no added-path manifest; restoring originals without deleting untracked files."
         rm -f "$REMOTE_TARGET/$REMOTE_MARKER"
     fi
-    if ! cp -a "$REMOTE_BACKUP/." "$REMOTE_TARGET/"; then echo "ERROR: Restore failed; backup preserved."; return 1; fi
+    if ! cp -a "$REMOTE_BACKUP/." "$REMOTE_TARGET/"; then echo "ERROR: Legacy restore failed; backup preserved."; return 1; fi
+
+    # Legacy installs copied the full merged directory back into the overlay.
+    # Once the bind and merged mounts are safely down, prune only upper-layer
+    # files/directories that are byte-for-byte and metadata-identical to lowerdir.
+    if ! mountpoint -q "$REMOTE_OVERLAY_DIR" || ! mountpoint -q "$REMOTE_MERGED_DIR"; then
+        echo "ERROR: Expected Remote Console overlay mounts are not both active; legacy backup retained."
+        return 1
+    fi
+    if ! umount "$REMOTE_OVERLAY_DIR"; then
+        echo "ERROR: Could not unmount /var/www/venus; legacy backup retained."
+        return 1
+    fi
+    if ! umount "$REMOTE_MERGED_DIR"; then
+        echo "ERROR: Could not unmount merged Remote Console overlay; restoring bind mount."
+        bash "$OVERLAY_ENABLE" || echo "WARNING: overlay-fs remount failed; reboot may be required."
+        return 1
+    fi
+
+    local legacy_prune_status=0
+    if ! python3 - "$REMOTE_UPPER_ROOT/gui-v2" "$REMOTE_TARGET" <<'PY'
+import hashlib, os, pathlib, stat, sys
+upper, lower = map(pathlib.Path, sys.argv[1:3])
+def attrs(path):
+    try:
+        names = sorted(os.listxattr(path, follow_symlinks=False))
+        return [(name, os.getxattr(path, name, follow_symlinks=False)) for name in names]
+    except (AttributeError, OSError):
+        return None
+def metadata_equal(a, b, directory=False):
+    sa, sb = a.stat(), b.stat()
+    fields = (stat.S_IMODE(sa.st_mode), sa.st_uid, sa.st_gid, sa.st_mtime_ns)
+    other = (stat.S_IMODE(sb.st_mode), sb.st_uid, sb.st_gid, sb.st_mtime_ns)
+    return fields == other and attrs(a) == attrs(b)
+try:
+    if not upper.exists():
+        raise ValueError("legacy upper gui-v2 directory is missing")
+    dirs_equal = set()
+    candidates = [upper] + list(upper.rglob("*"))
+    for path in candidates:
+        if path.is_symlink():
+            continue
+        rel = path.relative_to(upper)
+        original = lower / rel
+        if path.is_dir() and original.is_dir() and not original.is_symlink():
+            if metadata_equal(path, original, directory=True):
+                dirs_equal.add(path)
+    # Remove only regular files whose content and metadata match lowerdir.
+    for path in sorted(candidates, key=lambda p: len(p.parts), reverse=True):
+        if path.is_symlink() or not path.is_file():
+            continue
+        original = lower / path.relative_to(upper)
+        if not original.is_file() or original.is_symlink():
+            continue
+        def digest(p):
+            h = hashlib.sha256()
+            with p.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    h.update(chunk)
+            return h.digest()
+        if digest(path) == digest(original) and metadata_equal(path, original):
+            path.unlink()
+    # Directories are removed deepest-first only if they matched lowerdir
+    # before child cleanup and are now empty.
+    for path in sorted(dirs_equal, key=lambda p: len(p.parts), reverse=True):
+        try: path.rmdir()
+        except OSError: pass
+except Exception as exc:
+    print(f"Legacy upper-layer pruning stopped safely: {exc}", file=sys.stderr)
+    sys.exit(1)
+PY
+    then
+        legacy_prune_status=1
+    fi
+
+    if ! bash "$OVERLAY_ENABLE"; then
+        echo "ERROR: Could not re-enable overlay-fs after legacy cleanup; recovery backup retained."
+        return 1
+    fi
+    if ! mountpoint -q "$REMOTE_OVERLAY_DIR" || ! mountpoint -q "$REMOTE_MERGED_DIR"; then
+        echo "ERROR: Remote Console overlay did not remount after legacy cleanup; recovery backup retained."
+        return 1
+    fi
+    if [ "$legacy_prune_status" -ne 0 ]; then
+        echo "ERROR: Legacy upper-layer pruning was incomplete; recovery backup retained."
+        return 1
+    fi
     rm -rf "$REMOTE_BACKUP" "$REMOTE_STAGE" "$REMOTE_ADDED_MANIFEST" "$REMOTE_STATE"
     return 0
 }
