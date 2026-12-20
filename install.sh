@@ -1662,13 +1662,16 @@ else
 	echo "4) Smaller Solar Widget          ❌ Not Installed"
 fi
 
-
+if remote_console_installed; then
+	echo "5) Remote Console Mods           ✅ Installed"
+else
+	echo "5) Remote Console Mods           ❌ Not Installed"
+fi
 
 echo
 echo "--------------------------------------"
-echo "5) Install All"
-echo "6) Remove All"
-echo "7) Remote Console Mods (Install / Remove)"
+echo "6) Install All (Local GUI Mods)"
+echo "7) Remove All (Local GUI Mods)"
 echo "8) Exit"
 echo
 
@@ -1744,6 +1747,12 @@ case "$OPTION" in
 
 5)
 
+    toggle_remote_console
+
+;;
+
+6)
+
     preflight_all
     echo "Installing mods that passed pre-flight..."
     if [ "$PREFLIGHT_BATTERY" = "1" ]; then install_battery; fi
@@ -1757,10 +1766,10 @@ case "$OPTION" in
 ;;
 
 
-6)
+7)
 
 	echo
-	echo "Removing all mods..."
+	echo "Removing all local GUI mods..."
 	echo
 
 	if battery_installed; then
@@ -1791,12 +1800,6 @@ case "$OPTION" in
 
 ;;
 
-
-7)
-
-    toggle_remote_console
-
-;;
 
 8)
 
