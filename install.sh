@@ -1442,13 +1442,26 @@ try:
     with tarfile.open(archive, "r:gz") as bundle:
         members = bundle.getmembers()
         if not members: raise ValueError("archive is empty")
+        safe_members = []
         for member in members:
+            # GNU tar commonly includes a harmless top-level "." directory.
+            # Accept that directory entry, but do not extract it; all actual
+            # package paths still undergo strict traversal/type validation.
+            if member.name in (".", "./"):
+                if not member.isdir():
+                    raise ValueError(f"unsafe root entry type: {member.name}")
+                continue
+
             path = pathlib.PurePosixPath(member.name)
             if path.is_absolute() or not path.parts or any(p in ("", ".", "..") for p in path.parts):
                 raise ValueError(f"unsafe path: {member.name}")
             if not (member.isfile() or member.isdir()):
                 raise ValueError(f"unsupported entry type: {member.name}")
-        bundle.extractall(destination, members=members)
+            safe_members.append(member)
+
+        if not safe_members:
+            raise ValueError("archive contains no extractable files")
+        bundle.extractall(destination, members=safe_members)
 except Exception as exc:
     print(f"Archive validation/extraction failed: {exc}", file=sys.stderr); sys.exit(1)
 PY
