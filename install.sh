@@ -1705,7 +1705,7 @@ try:
             try:
                 st = saved.stat()
                 os.chown(temp, st.st_uid, st.st_gid)
-            except PermissionError:
+            except OSError:
                 pass
             os.replace(temp, path)
         elif before == "absent" and path.is_file():
