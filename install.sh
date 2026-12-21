@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.23
+# Version 1.24
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.23"
+MOD_VERSION="1.24"
 
 # ============================================================
 # Terminal colours
