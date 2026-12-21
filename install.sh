@@ -1394,13 +1394,23 @@ PY
 # Check the installed package's current manifest against the live firmware on every run.
 remote_console_firmware_status()
 {
-    local version branch manifest_path encoded_path file state
+    local version branch manifest_path installed_version encoded_path file state
     remote_console_installed || return 0
     version="$(remote_console_version)" || { echo "  Firmware compatibility: UNKNOWN (firmware not detected)"; return 0; }
     [ -f "$REMOTE_TARGET/$REMOTE_MARKER" ] || { echo "  Firmware compatibility: UNKNOWN (legacy install)"; return 0; }
     branch="$(sed -n 's/^Branch: //p' "$REMOTE_TARGET/$REMOTE_MARKER" | sed -n '1p')"
     manifest_path="$(sed -n 's/^Manifest: //p' "$REMOTE_TARGET/$REMOTE_MARKER" | sed -n '1p')"
-    if [ -z "$branch" ] || [ -z "$manifest_path" ]; then echo "  Firmware compatibility: UNKNOWN (legacy install; no manifest recorded)"; return 0; fi
+    if [ -z "$branch" ]; then echo "  Firmware compatibility: UNKNOWN (legacy install; no channel recorded)"; return 0; fi
+    if [ -z "$manifest_path" ]; then
+        installed_version="$(sed -n 's/^Venus OS: //p' "$REMOTE_TARGET/$REMOTE_MARKER" | sed -n '1p')"
+        manifest_path="$(python3 - "$installed_version" <<'PY'
+import sys
+try:
+ major,minor=sys.argv[1].split(".",1); print("Venus OS "+major+"."+minor[0]+"x/manifest.json")
+except Exception: sys.exit(1)
+PY
+)" || { echo "  Firmware compatibility: UNKNOWN (legacy package family cannot be identified)"; return 0; }
+    fi
     encoded_path="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$manifest_path" 2>/dev/null)"
     file="/tmp/gui-v2-remote-console-installed-manifest.json"
     if wget -q -O "$file" "https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/$branch/$encoded_path"; then
