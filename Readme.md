@@ -224,14 +224,14 @@ Installed Mods:
   - AC Input / Output Enhancements (AC Input and AC Loads widgets)
   - Live Sensor Status Bar
 - **Remote Console Mod** — independently installs or removes the Remote Console package. On installation, choose:
-  - **Stable – Stock Victron GUI-v2** from the Remote Console repository's `main` branch.
-  - **Test – Development build** from `test/current-development`.
+  - **Stable** from the Remote Console repository's `main` branch.
+  - **Test – Development build** from the `test` branch.
 - **Install All** — installs TTG, local GUI enhancements and the Remote Console Mod. Existing components are skipped.
 - **Remove All** — restores TTG and local GUI enhancements, then removes only the Remote Console package's recorded overlay upper-layer entries.
 
-The stock Stable package is deliberately treated as a Mod Manager mod even though its contents are unmodified Victron files. It receives an install marker, channel identity, checksum validation and an overlay upper-layer state manifest. Removing it removes only the entries created or replaced by the package, allowing the untouched Venus OS files underneath to become visible again.
+The Stable package is treated as a Mod Manager mod and receives an install marker, channel identity, checksum validation and an overlay upper-layer state manifest. Removing it removes only the entries created or replaced by the package, allowing the untouched Venus OS files underneath to become visible again.
 
-The installer continues to run its compatibility, file, permission, backup and package-checksum validations. Unsupported Venus OS versions are not modified by the Remote Console installer.
+The Remote Console installer reads firmware-family manifests, with exact-version manifests taking priority. It reports firmware as **compatible**, **untested** or **incompatible**. Untested firmware is still installable so it can be tested; only explicitly incompatible versions are blocked. When a Remote Console overlay is already installed, its manifest is checked against the current firmware every time the Mod Manager runs. A compatibility warning never automatically removes the overlay; removal remains available.
 
 ## Separate repositories
 
