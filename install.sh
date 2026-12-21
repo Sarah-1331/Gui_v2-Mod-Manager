@@ -1433,12 +1433,12 @@ install_remote_console()
     if remote_console_installed; then echo "Remote Console Mod is already installed ($(remote_console_channel))."; return 0; fi
     echo
     echo "Choose the Remote Console Mod channel:"
-    echo "  1) Stable - Stock Victron GUI-v2 (main)"
+    echo "  1) Stable - Main (approved modifications)"
     echo "  2) Test - Development build (test)"
     read -r -p "Select channel [1/2, default 1]: " channel_choice
     case "$channel_choice" in
         ""|1)
-            REMOTE_CHANNEL_NAME="Stable - Stock"
+            REMOTE_CHANNEL_NAME="Stable - Main"
             REMOTE_CHANNEL_BRANCH="main"
             ;;
         2)
