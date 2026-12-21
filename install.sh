@@ -1426,9 +1426,96 @@ remote_console_channel()
     fi
 }
 
+# Firmware-family resolver. Exact-version entries override family entries.
+# A firmware absent from compatible_firmware_versions is UNTESTED and remains installable.
+remote_console_package_details()
+{
+    local version="$1" index_file="/tmp/gui-v2-remote-console-versions.json"
+    local manifest_file="/tmp/gui-v2-remote-console-manifest.json" manifest_path encoded_path details
+    rm -f "$index_file" "$manifest_file"
+    wget -q -O "$index_file" "$REMOTE_MANIFEST_ROOT/versions.json" || { echo "ERROR: Could not retrieve firmware index." >&2; return 1; }
+    manifest_path="$(python3 - "$index_file" "$version" <<'PY'
+import json,sys
+try:
+ d=json.load(open(sys.argv[1],encoding="utf-8")); v=sys.argv[2]
+ major,minor=v.split(".",1); family=major+"."+minor[0]+"x"
+ p=d.get("versions",{}).get(v) or d.get("families",{}).get(family)
+ if not isinstance(p,str) or not p or p.startswith("/") or ".." in p.split("/"): raise ValueError("No manifest for firmware "+v)
+ print(p)
+except Exception as e: print("ERROR: "+str(e),file=sys.stderr); sys.exit(1)
+PY
+)" || { rm -f "$index_file"; echo "ERROR: No package defined for Venus OS $version." >&2; return 1; }
+    encoded_path="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$manifest_path")"
+    wget -q -O "$manifest_file" "$REMOTE_MANIFEST_ROOT/$encoded_path" || { rm -f "$index_file" "$manifest_file"; echo "ERROR: Could not retrieve firmware manifest." >&2; return 1; }
+    details="$(python3 - "$manifest_file" "$version" "$manifest_path" <<'PY'
+import json,re,sys,os
+try:
+ m=json.load(open(sys.argv[1],encoding="utf-8")); v=sys.argv[2]; path=sys.argv[3]
+ if m.get("product")!="remote-console": raise ValueError("Wrong manifest product")
+ major,minor=v.split(".",1); family=major+"."+minor[0]+"x"
+ if m.get("firmware_version") and m["firmware_version"]!=v: raise ValueError("Firmware-specific manifest mismatch")
+ if m.get("firmware_family") and m["firmware_family"]!=family: raise ValueError("Firmware family mismatch")
+ if m.get("status")!="available": raise ValueError("Package unavailable")
+ good=m.get("compatible_firmware_versions",[]); bad=m.get("incompatible_firmware_versions",[])
+ if not isinstance(good,list) or not all(isinstance(x,str) for x in good): raise ValueError("Invalid compatible list")
+ if not isinstance(bad,list) or not all(isinstance(x,str) for x in bad): raise ValueError("Invalid incompatible list")
+ if not good and m.get("firmware_version")==v: state="compatible"; good=[v]
+ elif v in bad: state="incompatible"
+ elif v in good: state="compatible"
+ else: state="untested"
+ p=m["package"]; url=p["url"]; filename=p["filename"]; checksum=p.get("sha256",""); checksum_url=p.get("sha256_url","")
+ prefix="https://github.com/Sarah-1331/Gui_v2-Remote-Console/releases/download/"
+ if not isinstance(url,str) or not url.startswith(prefix): raise ValueError("Untrusted package URL")
+ if not isinstance(filename,str) or filename!=os.path.basename(filename) or not filename.endswith(".tar.gz"): raise ValueError("Invalid filename")
+ if checksum_url:
+  if not isinstance(checksum_url,str) or not checksum_url.startswith(prefix) or checksum: raise ValueError("Invalid checksum URL")
+ elif not isinstance(checksum,str) or not re.fullmatch(r"[0-9a-fA-F]{64}",checksum): raise ValueError("Invalid SHA-256")
+ print("|".join([url,checksum.lower(),filename,checksum_url,state,path,",".join(good),",".join(bad)]))
+except Exception as e: print("ERROR: "+str(e),file=sys.stderr); sys.exit(1)
+PY
+)" || { rm -f "$index_file" "$manifest_file"; echo "ERROR: Could not validate firmware manifest." >&2; return 1; }
+    rm -f "$index_file" "$manifest_file"
+    printf '%s\n' "$details"
+}
+
+# Check the installed package's current manifest against the live firmware on every run.
+remote_console_firmware_status()
+{
+    local version branch manifest_path encoded_path file state
+    remote_console_installed || return 0
+    version="$(remote_console_version)" || { echo "  Firmware compatibility: UNKNOWN (firmware not detected)"; return 0; }
+    [ -f "$REMOTE_TARGET/$REMOTE_MARKER" ] || { echo "  Firmware compatibility: UNKNOWN (legacy install)"; return 0; }
+    branch="$(sed -n 's/^Branch: //p' "$REMOTE_TARGET/$REMOTE_MARKER" | sed -n '1p')"
+    manifest_path="$(sed -n 's/^Manifest: //p' "$REMOTE_TARGET/$REMOTE_MARKER" | sed -n '1p')"
+    if [ -z "$branch" ] || [ -z "$manifest_path" ]; then echo "  Firmware compatibility: UNKNOWN (legacy install; no manifest recorded)"; return 0; fi
+    encoded_path="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$manifest_path" 2>/dev/null)"
+    file="/tmp/gui-v2-remote-console-installed-manifest.json"
+    if wget -q -O "$file" "https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Remote-Console/$branch/$encoded_path"; then
+        state="$(python3 - "$file" "$version" <<'PY'
+import json,sys
+try:
+ m=json.load(open(sys.argv[1],encoding="utf-8")); v=sys.argv[2]
+ if v in m.get("incompatible_firmware_versions",[]): print("INCOMPATIBLE")
+ elif v in m.get("compatible_firmware_versions",[]) or m.get("firmware_version")==v: print("COMPATIBLE")
+ else: print("UNTESTED")
+except Exception: print("UNKNOWN")
+PY
+)"
+        rm -f "$file"
+        case "$state" in
+          COMPATIBLE) echo "  Firmware compatibility: COMPATIBLE (Venus OS $version)" ;;
+          UNTESTED) echo "  Firmware compatibility: UNTESTED (Venus OS $version; overlay retained)" ;;
+          INCOMPATIBLE) echo "  Firmware compatibility: INCOMPATIBLE (Venus OS $version; overlay retained)" ;;
+          *) echo "  Firmware compatibility: UNKNOWN (manifest check failed)" ;;
+        esac
+    else
+        rm -f "$file"; echo "  Firmware compatibility: UNKNOWN (could not check installed manifest)"
+    fi
+}
+
 install_remote_console()
 {
-    local version url checksum archive package_details filename required_file channel_choice checksum_url checksum_file
+    local version url checksum archive package_details filename required_file channel_choice checksum_url checksum_file firmware_status manifest_path compatible_versions incompatible_versions
     version="$(remote_console_version)" || { echo "Remote Console package not changed: unsupported Venus OS version."; return 1; }
     if remote_console_installed; then echo "Remote Console Mod is already installed ($(remote_console_channel))."; return 0; fi
     echo
@@ -1464,7 +1551,9 @@ install_remote_console()
     done
 
     package_details="$(remote_console_package_details "$version")" || return 1
-    IFS='|' read -r url checksum filename checksum_url <<< "$package_details"
+    IFS='|' read -r url checksum filename checksum_url firmware_status manifest_path compatible_versions incompatible_versions <<< "$package_details"
+    if [ "$firmware_status" = "incompatible" ]; then echo "ERROR: Venus OS $version is confirmed incompatible; installation blocked."; return 1; fi
+    if [ "$firmware_status" = "untested" ]; then echo "WARNING: Venus OS $version is UNTESTED. Installation is allowed so you can test it."; fi
     [ -n "$url" ] && [ -n "$filename" ] || { echo "ERROR: Package selection failed."; return 1; }
     if [ -n "$checksum_url" ]; then
         checksum_file="/tmp/remote-console-package.sha256"
@@ -1532,7 +1621,7 @@ PY
         rm -rf "$REMOTE_STAGE"; echo "ERROR: Package validation failed."; return 1
     fi
 
-    printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\nChannel: %s\nBranch: %s\n' "$version" "$REMOTE_CHANNEL_NAME" "$REMOTE_CHANNEL_BRANCH" > "$REMOTE_STAGE/$REMOTE_MARKER"
+    printf 'Installed by GUI v2 Mod Manager\nVenus OS: %s\nChannel: %s\nBranch: %s\nManifest: %s\nCompatible firmware: %s\nIncompatible firmware: %s\n' "$version" "$REMOTE_CHANNEL_NAME" "$REMOTE_CHANNEL_BRANCH" "$manifest_path" "$compatible_versions" "$incompatible_versions" > "$REMOTE_STAGE/$REMOTE_MARKER"
     # Snapshot only the exact upper-layer paths this package will touch.
     # The lower Venus OS tree is never copied, overwritten or restored.
     mkdir -p "$REMOTE_STATE" "$REMOTE_UPPER_BACKUP" || return 1
@@ -1991,6 +2080,7 @@ report_install_all_summary()
 
 
 echo "Installed Mods:"
+remote_console_firmware_status
 echo
 
 if battery_installed; then
