@@ -1373,7 +1373,6 @@ try:
  if not isinstance(good,list) or not all(isinstance(x,str) for x in good): raise ValueError("Invalid compatible list")
  if not isinstance(bad,list) or not all(isinstance(x,str) for x in bad): raise ValueError("Invalid incompatible list")
  if not good and m.get("firmware_version")==v: state="compatible"; good=[v]
- elif v in bad: state="incompatible"
  elif v in good: state="compatible"
  else: state="untested"
  p=m["package"]; url=p["url"]; filename=p["filename"]; checksum=p.get("sha256",""); checksum_url=p.get("sha256_url","")
@@ -1391,7 +1390,8 @@ PY
     printf '%s\n' "$details"
 }
 
-# Check the installed package's current manifest against the live firmware on every run.
+# Check the installed package's firmware status on every run.
+# This is informational only: it never blocks installation, use or removal.
 remote_console_firmware_status()
 {
     local version branch manifest_path installed_version encoded_path file state
@@ -1418,8 +1418,7 @@ PY
 import json,sys
 try:
  m=json.load(open(sys.argv[1],encoding="utf-8")); v=sys.argv[2]
- if v in m.get("incompatible_firmware_versions",[]): print("INCOMPATIBLE")
- elif v in m.get("compatible_firmware_versions",[]) or m.get("firmware_version")==v: print("COMPATIBLE")
+ if v in m.get("compatible_firmware_versions",[]) or m.get("firmware_version")==v: print("COMPATIBLE")
  else: print("UNTESTED")
 except Exception: print("UNKNOWN")
 PY
@@ -1428,8 +1427,7 @@ PY
         case "$state" in
           COMPATIBLE) echo "  Firmware compatibility: COMPATIBLE (Venus OS $version)" ;;
           UNTESTED) echo "  Firmware compatibility: UNTESTED (Venus OS $version; overlay retained)" ;;
-          INCOMPATIBLE) echo "  Firmware compatibility: INCOMPATIBLE (Venus OS $version; overlay retained)" ;;
-          *) echo "  Firmware compatibility: UNKNOWN (manifest check failed)" ;;
+           *) echo "  Firmware compatibility: UNKNOWN (manifest check failed)" ;;
         esac
     else
         rm -f "$file"; echo "  Firmware compatibility: UNKNOWN (could not check installed manifest)"
@@ -1475,8 +1473,10 @@ install_remote_console()
 
     package_details="$(remote_console_package_details "$version")" || return 1
     IFS='|' read -r url checksum filename checksum_url firmware_status manifest_path compatible_versions incompatible_versions <<< "$package_details"
-    if [ "$firmware_status" = "incompatible" ]; then echo "ERROR: Venus OS $version is confirmed incompatible; installation blocked."; return 1; fi
-    if [ "$firmware_status" = "untested" ]; then echo "WARNING: Venus OS $version is UNTESTED. Installation is allowed so you can test it."; fi
+    if [ "$firmware_status" != "compatible" ]; then
+        echo "WARNING: Venus OS $version is not on the compatible firmware list (UNTESTED)."
+        echo "Installation will continue so you can test the overlay."
+    fi
     [ -n "$url" ] && [ -n "$filename" ] || { echo "ERROR: Package selection failed."; return 1; }
     if [ -n "$checksum_url" ]; then
         checksum_file="/tmp/remote-console-package.sha256"
