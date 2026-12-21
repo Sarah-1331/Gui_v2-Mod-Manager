@@ -68,71 +68,6 @@ NEED_RESTART=0
 NEED_SYSTEMCALC_RESTART=0
 
 # ============================================================
-# Custom Status Bar Icons
-# ============================================================
-
-ICON_DIR="/data/custom-icons"
-ICON_BACKUP_DIR="/data/gui-v2-mod-manager/sensor-icons-original"
-
-write_svg()
-{
-    cat > "$ICON_DIR/$1" <<EOF
-$2
-EOF
-}
-
-install_sensor_icons()
-{
-    echo "Installing custom status bar icons..."
-
-    mkdir -p "$ICON_DIR" "$ICON_BACKUP_DIR" || return 1
-    local icon
-    for icon in temp.svg external.svg snowflake.svg water.svg tempB.svg externalB.svg snowflakeB.svg waterB.svg; do
-        if [ -e "$ICON_DIR/$icon" ] && [ ! -e "$ICON_BACKUP_DIR/$icon" ]; then cp -p "$ICON_DIR/$icon" "$ICON_BACKUP_DIR/$icon" || return 1; fi
-    done
-
-    # White icons
-    write_svg temp.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>' || return 1
-
-    write_svg external.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>' || return 1
-
-    write_svg snowflake.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>' || return 1
-
-    write_svg water.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>' || return 1
-
-    # Black icons
-    write_svg tempB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11L12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M9 21V13h6v8"/></svg>' || return 1
-
-    write_svg externalB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M5 5a15 15 0 0 1 14 14"/></svg>' || return 1
-
-    write_svg snowflakeB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12,12)"><g id="arm"><line x1="0" y1="-10" x2="0" y2="0"/><line x1="-2" y1="-8" x2="0" y2="-10"/><line x1="2" y1="-8" x2="0" y2="-10"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg>' || return 1
-
-    write_svg waterB.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s-5 5-5 8a5 5 0 1 0 10 0c0-3-5-8-5-8zM12 20a3 3 0 0 1-3-3c0-2 2-5 3-6 1 1 3 4 3 6a3 3 0 0 1-3 3z"/></svg>' || return 1
-
-    echo "Custom icons installed."
-    return 0
-}
-
-remove_sensor_icons()
-{
-    echo "Removing custom status bar icons..."
-
-    local icon failed=0
-    for icon in temp.svg external.svg snowflake.svg water.svg tempB.svg externalB.svg snowflakeB.svg waterB.svg; do
-        if [ -f "$ICON_BACKUP_DIR/$icon" ]; then
-            cp -p "$ICON_BACKUP_DIR/$icon" "$ICON_DIR/$icon" || failed=1
-            [ "$failed" -eq 1 ] || rm -f "$ICON_BACKUP_DIR/$icon"
-        else
-            rm -f "$ICON_DIR/$icon" || failed=1
-        fi
-    done
-    rmdir "$ICON_BACKUP_DIR" 2>/dev/null || true
-    rmdir "$ICON_DIR" 2>/dev/null || true
-    return "$failed"
-}
-
-
-# ============================================================
 # Mandatory overlay-fs installation and verification
 REMOTE_OVERLAY_DIR="/var/www/venus"
 REMOTE_OVERLAY_APP="gui-v2-mod-manager-remote-console"
@@ -843,12 +778,6 @@ install_sensors()
     echo "Installing Live Sensor Status Bar"
 
     if ! backup_file "$STATUSBAR_LANDSCAPE" "sensors"; then return 1; fi
-    if ! install_sensor_icons; then
-        echo "ERROR: Sensor icon installation failed; restoring status bar and icon files."
-        restore_file "$STATUSBAR_LANDSCAPE" "sensors"
-        remove_sensor_icons
-        return 1
-    fi
     if ! python3 - "$STATUSBAR_LANDSCAPE" <<'PY'
 import sys
 
@@ -885,6 +814,14 @@ custom = r'''	Label {
 
 	Row {
 		id: liveSensorRow
+		property string homeIconLight: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTFMMTIgM2w5IDgiLz48cGF0aCBkPSJNNSAxMHYxMGgxNFYxMCIvPjxwYXRoIGQ9Ik05IDIxVjEzaDZ2OCIvPjwvc3ZnPg=="
+		property string homeIconDark: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTFMMTIgM2w5IDgiLz48cGF0aCBkPSJNNSAxMHYxMGgxNFYxMCIvPjxwYXRoIGQ9Ik05IDIxVjEzaDZ2OCIvPjwvc3ZnPg=="
+		property string externalIconLight: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iOSIvPjxwYXRoIGQ9Ik0zIDEyaDE4Ii8+PHBhdGggZD0iTTEyIDNhMTUgMTUgMCAwIDEgMCAxOCIvPjxwYXRoIGQ9Ik01IDVhMTUgMTUgMCAwIDEgMTQgMTQiLz48L3N2Zz4="
+		property string externalIconDark: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iOSIvPjxwYXRoIGQ9Ik0zIDEyaDE4Ii8+PHBhdGggZD0iTTEyIDNhMTUgMTUgMCAwIDEgMCAxOCIvPjxwYXRoIGQ9Ik01IDVhMTUgMTUgMCAwIDEgMTQgMTQiLz48L3N2Zz4="
+		property string fridgeIconLight: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTIsMTIpIj48ZyBpZD0iYXJtIj48bGluZSB4MT0iMCIgeTE9Ii0xMCIgeDI9IjAiIHkyPSIwIi8+PGxpbmUgeDE9Ii0yIiB5MT0iLTgiIHgyPSIwIiB5Mj0iLTEwIi8+PGxpbmUgeDE9IjIiIHkxPSItOCIgeDI9IjAiIHkyPSItMTAiLz48L2c+PHVzZSBocmVmPSIjYXJtIiB0cmFuc2Zvcm09InJvdGF0ZSg2MCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDEyMCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDE4MCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDI0MCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDMwMCkiLz48L2c+PC9zdmc+"
+		property string fridgeIconDark: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTIsMTIpIj48ZyBpZD0iYXJtIj48bGluZSB4MT0iMCIgeTE9Ii0xMCIgeDI9IjAiIHkyPSIwIi8+PGxpbmUgeDE9Ii0yIiB5MT0iLTgiIHgyPSIwIiB5Mj0iLTEwIi8+PGxpbmUgeDE9IjIiIHkxPSItOCIgeDI9IjAiIHkyPSItMTAiLz48L2c+PHVzZSBocmVmPSIjYXJtIiB0cmFuc2Zvcm09InJvdGF0ZSg2MCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDEyMCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDE4MCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDI0MCkiLz48dXNlIGhyZWY9IiNhcm0iIHRyYW5zZm9ybT0icm90YXRlKDMwMCkiLz48L2c+PC9zdmc+"
+		property string waterIconLight: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEyIDJzLTUgNS01IDhhNSA1IDAgMSAwIDEwIDBjMC0zLTUtOC01LTh6TTEyIDIwYTMgMyAwIDAgMS0zLTNjMC0yIDItNSAzLTYgMSAxIDMgNCAzIDZhMyAzIDAgMCAxLTMgM3oiLz48L3N2Zz4="
+		property string waterIconDark: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEyIDJzLTUgNS01IDhhNSA1IDAgMSAwIDEwIDBjMC0zLTUtOC01LTh6TTEyIDIwYTMgMyAwIDAgMS0zLTNjMC0yIDItNSAzLTYgMSAxIDMgNCAzIDZhMyAzIDAgMCAxLTMgM3oiLz48L3N2Zz4="
 		spacing: 16
 		anchors.verticalCenter: parent.verticalCenter
 		anchors.right: clockLabel.left
@@ -914,8 +851,8 @@ custom = r'''	Label {
 				height: 20
 				fillMode: Image.PreserveAspectFit
 				source: themeMode.value === 1
-					? "file:///data/custom-icons/tempB.svg"
-					: "file:///data/custom-icons/temp.svg"
+					? liveSensorRow.homeIconDark
+					: liveSensorRow.homeIconLight
 			}
 
 			Label {
@@ -935,8 +872,8 @@ custom = r'''	Label {
 				height: 20
 				fillMode: Image.PreserveAspectFit
 				source: themeMode.value === 1
-					? "file:///data/custom-icons/externalB.svg"
-					: "file:///data/custom-icons/external.svg"
+					? liveSensorRow.externalIconDark
+					: liveSensorRow.externalIconLight
 			}
 
 			Label {
@@ -956,8 +893,8 @@ custom = r'''	Label {
 				height: 20
 				fillMode: Image.PreserveAspectFit
 				source: themeMode.value === 1
-					? "file:///data/custom-icons/snowflakeB.svg"
-					: "file:///data/custom-icons/snowflake.svg"
+					? liveSensorRow.fridgeIconDark
+					: liveSensorRow.fridgeIconLight
 			}
 
 			Label {
@@ -1002,8 +939,8 @@ custom = r'''	Label {
 				height: 20
 				fillMode: Image.PreserveAspectFit
 				source: themeMode.value === 1
-					? "file:///data/custom-icons/waterB.svg"
-					: "file:///data/custom-icons/water.svg"
+					? liveSensorRow.waterIconDark
+					: liveSensorRow.waterIconLight
 			}
 
 			Label {
@@ -1033,7 +970,6 @@ PY
     then
         echo "ERROR: Sensor QML patch failed; rolling back."
         restore_file "$STATUSBAR_LANDSCAPE" "sensors"
-        remove_sensor_icons
         return 1
     fi
     NEED_RESTART=1
@@ -1050,7 +986,6 @@ remove_sensors()
 echo "Removing Live Sensor Status Bar"
 
 if ! restore_file "$STATUSBAR_LANDSCAPE" "sensors"; then return 1; fi
-if ! remove_sensor_icons; then return 1; fi
 return 0
 }
 # ============================================================
