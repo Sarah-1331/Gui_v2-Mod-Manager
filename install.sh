@@ -522,7 +522,9 @@ try:
     else:
         raise ValueError("Unknown widget type")
 
-    updated = updated.replace("__VEBUS_SERVICE__", service)
+    # VeQuickItem UIDs use the D-Bus namespace prefix, unlike the bare service name
+    # returned by ListNames and used by the service detector.
+    updated = updated.replace("__VEBUS_SERVICE__", "dbus/" + service)
     original_mode = os.stat(path).st_mode
     temp_path = path + ".gui-mod-manager.tmp"
     with open(temp_path, "w", encoding="utf-8") as f:
