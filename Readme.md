@@ -194,7 +194,7 @@ SSH into your GX device.
 Download the installer:
 
 ```bash
-wget -O /data/gui-mod-manager.sh https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Mod-Manager/test/install.sh
+wget -O /data/gui-mod-manager.sh https://raw.githubusercontent.com/Sarah-1331/Gui_v2-Mod-Manager/main/install.sh
 chmod +x /data/gui-mod-manager.sh
 /data/gui-mod-manager.sh
 ```
