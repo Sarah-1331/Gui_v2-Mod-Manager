@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.24 (TEST 002)
+# Version 1.25 (TEST 003)
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.24 (TEST 002)"
+MOD_VERSION="1.25 (TEST 003)"
 
 # ============================================================
 # Terminal colours
@@ -1940,6 +1940,9 @@ report_install_all_summary()
 
 # ============================================================
 # Status Display
+
+while true; do
+EXIT_AFTER_ACTION=0
 # ============================================================
 
 
@@ -2047,6 +2050,7 @@ case "$OPTION" in
     report_preflight_skips
     report_install_all_summary
     echo "Install All pass complete."
+    EXIT_AFTER_ACTION=1
 ;;
 
 5)
@@ -2064,6 +2068,7 @@ case "$OPTION" in
     else
         remove_overlay_registrations || echo "ERROR: Overlay registration cleanup was incomplete."
     fi
+    EXIT_AFTER_ACTION=1
 ;;
 
 6)
@@ -2086,6 +2091,7 @@ esac
 if [ "$NEED_SYSTEMCALC_RESTART" = "1" ]; then
     echo "Restarting systemcalc..."
     if svc -t /service/dbus-systemcalc-py; then echo "Systemcalc restart successful."; else echo "ERROR: Systemcalc restart failed."; fi
+    NEED_SYSTEMCALC_RESTART=0
 fi
 
 if [ "$NEED_RESTART" = "1" ]; then
@@ -2101,9 +2107,15 @@ if [ "$NEED_RESTART" = "1" ]; then
     else
         echo "WARNING: Could not find /service/gui-v2 or /service/start-gui."
     fi
+    NEED_RESTART=0
 fi
 
-
+# Single-item actions return to the menu. Install All and Remove All finish
+# the requested batch operation and then exit.
+if [ "$EXIT_AFTER_ACTION" = "1" ]; then
+    break
+fi
+done
 
 echo
 echo "======================================"
