@@ -859,9 +859,7 @@ custom = r'''	Label {
 
 			Label {
 				text: internalTemp.valid
-					? (internalTemp.value >= 10
-						? Math.floor(internalTemp.value) + (internalTemp.value - Math.floor(internalTemp.value) >= 0.5 ? "." : "") + "°C"
-						: internalTemp.value.toFixed(1) + "°C")
+					? internalTemp.value.toFixed(1) + "°C"
 					: "--.-°C"
 				font.bold: true
 				font.pixelSize: 18
@@ -882,9 +880,7 @@ custom = r'''	Label {
 
 			Label {
 				text: externalTemp.valid
-					? (externalTemp.value >= 10
-						? Math.floor(externalTemp.value) + (externalTemp.value - Math.floor(externalTemp.value) >= 0.5 ? "." : "") + "°C"
-						: externalTemp.value.toFixed(1) + "°C")
+					? externalTemp.value.toFixed(1) + "°C"
 					: "--.-°C"
 				font.bold: true
 				font.pixelSize: 18
@@ -905,9 +901,7 @@ custom = r'''	Label {
 
 			Label {
 				text: fridgeTemp.valid
-					? (fridgeTemp.value >= 10
-						? Math.floor(fridgeTemp.value) + (fridgeTemp.value - Math.floor(fridgeTemp.value) >= 0.5 ? "." : "") + "°C"
-						: fridgeTemp.value.toFixed(1) + "°C")
+					? fridgeTemp.value.toFixed(1) + "°C"
 					: "--.-°C"
 				font.bold: true
 				font.pixelSize: 18
