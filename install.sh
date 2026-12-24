@@ -846,6 +846,7 @@ custom = r'''	Label {
 		VeQuickItem { id: themeMode; uid: "dbus/com.victronenergy.settings/Settings/Gui/ColorScheme" }
 
 		Row {
+			visible: internalTemp.valid
 			spacing: 4
 
 			Image {
