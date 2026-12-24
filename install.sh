@@ -816,6 +816,7 @@ custom = r'''	Label {
 
 	Row {
 		id: liveSensorRow
+		visible: internalTemp.valid || externalTemp.valid || fridgeTemp.valid
 		property string homeIconLight: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTFMMTIgM2w5IDgiLz48cGF0aCBkPSJNNSAxMHYxMGgxNFYxMCIvPjxwYXRoIGQ9Ik05IDIxVjEzaDZ2OCIvPjwvc3ZnPg=="
 		property string homeIconDark: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTFMMTIgM2w5IDgiLz48cGF0aCBkPSJNNSAxMHYxMGgxNFYxMCIvPjxwYXRoIGQ9Ik05IDIxVjEzaDZ2OCIvPjwvc3ZnPg=="
 		property string externalIconLight: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iOSIvPjxwYXRoIGQ9Ik0zIDEyaDE4Ii8+PHBhdGggZD0iTTEyIDNhMTUgMTUgMCAwIDEgMCAxOCIvPjxwYXRoIGQ9Ik01IDVhMTUgMTUgMCAwIDEgMTQgMTQiLz48L3N2Zz4="
@@ -846,6 +847,7 @@ custom = r'''	Label {
 		VeQuickItem { id: themeMode; uid: "dbus/com.victronenergy.settings/Settings/Gui/ColorScheme" }
 
 		Row {
+			visible: internalTemp.valid
 			spacing: 4
 
 			Image {
@@ -867,6 +869,7 @@ custom = r'''	Label {
 		}
 
 		Row {
+			visible: externalTemp.valid
 			spacing: 4
 
 			Image {
@@ -888,6 +891,7 @@ custom = r'''	Label {
 		}
 
 		Row {
+			visible: fridgeTemp.valid
 			spacing: 4
 
 			Image {
