@@ -3,12 +3,12 @@
 # Venus OS GUI v2 Mod Manager
 # GUI Enhancements / Remote Console bundle management
 #
-# Version 1.24 (TEST 001)
+# Version 1.24 (TEST 002)
 #
 
 set +e # Continue after individual mod failures.
 
-MOD_VERSION="1.24 (TEST 001)"
+MOD_VERSION="1.24 (TEST 002)"
 
 # ============================================================
 # Terminal colours
@@ -868,6 +868,7 @@ custom = r'''	Label {
 		}
 
 		Row {
+			visible: externalTemp.valid
 			spacing: 4
 
 			Image {
@@ -889,6 +890,7 @@ custom = r'''	Label {
 		}
 
 		Row {
+			visible: fridgeTemp.valid
 			spacing: 4
 
 			Image {
@@ -909,12 +911,6 @@ custom = r'''	Label {
 			}
 		}
 
-		Label {
-			text: "TEST 001"
-			font.bold: true
-			font.pixelSize: 11
-			color: Theme.color_font_secondary
-		}
 	}
 
 	Row {
