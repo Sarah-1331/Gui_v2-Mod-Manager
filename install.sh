@@ -908,6 +908,13 @@ custom = r'''	Label {
 				font.pixelSize: 18
 			}
 		}
+
+		Label {
+			text: "TEST 001"
+			font.bold: true
+			font.pixelSize: 11
+			color: Theme.color_font_secondary
+		}
 	}
 
 	Row {
